@@ -57,7 +57,9 @@ async function startSite() {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  return { origin, url: (rel = '') => `${origin}/${rel}`, state, delay: state.delay, status: state.status, override: state.override, deploy: (variant) => { state.variant = variant; }, close: () => new Promise((resolve) => server.close(resolve)) };
+  return { origin, url: (rel = '') => `${origin}/${rel}`, state, delay: state.delay, status: state.status, override: state.override, deploy: (variant) => { state.variant = variant; }, // Navigateur et worker gardent des connexions « keep-alive » (et des réponses retardées) ouvertes : `server.close()` seul attend leur fin et
+  // dépasse le délai du test sur une machine lente (CI). On referme donc toutes les connexions de force.
+  close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections(); }) };
 }
 
 // Pendant un rechargement de la page l'évaluation échoue : on retourne null (les attentes `expect.poll` réessaient).
