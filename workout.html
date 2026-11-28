@@ -26,7 +26,7 @@
       <strong>⏸️ Séance en pause</strong>
       <p id="resume-text" style="font-size:13px; margin:6px 0 12px;"></p>
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-primary" id="resume-btn" data-physical-entry style="padding:10px 14px; font-size:14px;">Reprendre</button>
+        <button class="btn btn-primary" id="resume-btn" data-physical-entry="activity" style="padding:10px 14px; font-size:14px;">Reprendre</button>
         <button class="btn btn-secondary" id="restart-btn" style="padding:10px 14px; font-size:14px;">Recommencer</button>
       </div>
     </div>
@@ -63,7 +63,7 @@
       <p id="rest-note" style="font-size:12px; color:var(--text-muted); margin:12px 0 0;"></p>
     </div>
 
-    <button class="btn btn-primary" id="start-btn" data-physical-entry style="margin-top:8px;">Commencer l'entraînement</button>
+    <button class="btn btn-primary" id="start-btn" data-physical-entry="activity" style="margin-top:8px;">Commencer l'entraînement</button>
   </div>
 
   <div id="view-rest" style="display:none;">
@@ -470,6 +470,7 @@
   async function startSession() {
     // Aucun exercice compatible avec les précautions : la séance n'est jamais lancée.
     if (!today.exercises.length) return;
+    if (await applyUpdateBeforeActivity()) return; // mise à jour prête appliquée avant la séance, ou onglet en pause technique
     if (!(await ensureSafetyAllows(today.recovery ? 'start-recovery' : 'start-training'))) return;
     sessionStart = Date.now();
     queue = buildQueue();
@@ -480,6 +481,7 @@
       setLog[ex.id] = [];
     });
     acquireWakeLock();
+    window.__hfActivityRunning = true;
     runStep();
   }
 
@@ -503,6 +505,7 @@
   }
 
   async function resumeSession(saved) {
+    if (await applyUpdateBeforeActivity()) return;
     const check = checkSavedSession(saved);
     if (!check.ok) {
       showToast('Cette séance ne peut pas être reprise : elle ne correspond plus à tes précautions.');
@@ -522,6 +525,7 @@
     sessionStart = Date.now() - saved.elapsedMs;
     restoredTimerState = saved.timerState || null;
     acquireWakeLock();
+    window.__hfActivityRunning = true;
     runStep();
   }
 
@@ -530,10 +534,14 @@
   let sessionHalted = false;
   function haltSessionForUrgentSignal() {
     sessionHalted = true;
+    window.__hfActivityRunning = false;
     if (activeTimer && typeof activeTimer.cancel === 'function') activeTimer.cancel();
     releaseWakeLock();
     clearInProgress();
   }
+
+  // Pause technique de l'onglet (génération incohérente) : la séance est arrêtée et effacée, comme pour un signal urgent, sans rien enregistrer.
+  document.addEventListener('hf:tab-paused', haltSessionForUrgentSignal);
 
   function persistProgress() {
     if (sessionHalted) return;
@@ -764,6 +772,7 @@
   document.getElementById('safety-btn-rest').addEventListener('click', openSafety);
 
   function finishSession() {
+    window.__hfActivityRunning = false;
     if (activeTimer) activeTimer.cancel();
     releaseWakeLock();
     clearInProgress();

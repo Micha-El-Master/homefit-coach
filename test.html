@@ -57,10 +57,10 @@
         <li>20 secondes de gainage maximum</li>
       </ul>
     </div>
-    <button type="button" class="btn btn-primary" id="lt-start" data-physical-entry>Commencer le test</button>
+    <button type="button" class="btn btn-primary" id="lt-start" data-physical-entry="activity">Commencer le test</button>
     <a href="#" class="lt-skip" id="lt-intro-skip">Passer le test et garder mon niveau actuel</a>
   </section>
-  <section id="view-test" aria-live="polite" data-physical-entry>
+  <section id="view-test" aria-live="polite" data-physical-entry="activity">
     <p class="lt-eyebrow" id="lt-eyebrow"></p>
     <div class="lt-steps" id="lt-steps" aria-hidden="true"></div>
     <h1 style="margin:0 0 8px;" id="lt-title"></h1>
@@ -298,7 +298,15 @@
 
   let computed = null;
 
+  // Pause technique de l'onglet : le test s'arrête, rien n'est enregistré.
+  document.addEventListener('hf:tab-paused', () => {
+    window.__hfActivityRunning = false;
+    stopTimer();
+    $('view-test').hidden = true;
+  });
+
   function showResult() {
+    window.__hfActivityRunning = false;
     stopTimer();
     results.interrupted = interrupted || results.interrupted === true;
     if (selectedFeeling === 'difficile') results.effort = 'difficile';
@@ -360,7 +368,9 @@
       location.reload();
       return;
     }
+    if (await applyUpdateBeforeActivity()) return; // mise à jour prête appliquée avant le test, ou onglet en pause technique
     if (gate.requiresAcknowledgement && !(await requestSafetyAcknowledgement())) return;
+    window.__hfActivityRunning = true;
     $('view-intro').hidden = true;
     $('view-test').hidden = false;
     renderStep();

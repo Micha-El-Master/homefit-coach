@@ -341,5 +341,5 @@ test('signal urgent : une seule fenêtre partagée (safety-ui.js) pour la séanc
 
 test('signal urgent : le Kegel n\'enregistre jamais une routine arrêtée', () => {
   const kegel = read('kegel.html');
-  assert.match(kegel, /function finishKegel\(\) \{\s*if \(kegelHalted\) return;/);
+  assert.match(kegel, /function finishKegel\(\) \{\s*window\.__hfActivityRunning = false;\s*if \(kegelHalted\) return;/);
 });

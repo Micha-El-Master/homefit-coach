@@ -92,3 +92,6 @@ function isExerciseIntensityAllowed(exerciseId, maxIntensity) {
 function listProvisionalIntensities() {
   return Object.keys(SAFETY_INTENSITY_REGISTRY).filter((id) => getExerciseIntensity(id).status !== 'validated');
 }
+
+// Enregistrement du composant pour le contrôle de cohérence (voir safetyComponentsCoherent dans safety-policy.js).
+globalThis.__hfSafetyComponents = Object.assign(globalThis.__hfSafetyComponents || {}, { intensity: 1 });

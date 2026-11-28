@@ -107,6 +107,7 @@ test('D2 profil sans précaution : échauffement et étirements historiques inch
   await expect(page.locator('#opt-warmup-desc')).toHaveText('4 mouvements · ~2 min');
   await expect(page.locator('#opt-cooldown-desc')).toHaveText('5 étirements · ~2 min 30');
   await page.locator('#start-btn').click();
+  await expect(page.locator('#view-work')).toBeVisible(); // le démarrage vérifie d'abord la cohérence de génération (asynchrone)
   const sequence = await page.evaluate(() => ({
     warmup: queue.filter((s) => s.phase === 'warmup').map((s) => s.exercise.id),
     cooldown: queue.filter((s) => s.phase === 'cooldown').map((s) => s.exercise.id),

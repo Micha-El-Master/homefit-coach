@@ -918,3 +918,12 @@ body.is-recovery .hide-on-recovery { display: none; }
 .safety-signal.urgent { border: 1.5px solid var(--danger); color: var(--danger); background: transparent; }
 .safety-alert { border-radius: var(--radius-sm); padding: 12px 14px; background: var(--primary-light); font-weight: 600; }
 .safety-alert.urgent { border: 2px solid var(--danger); }
+
+/* Bandeau « Mise à jour disponible » (sous-lot 0b-5) : discret, dans le flux en haut de la page, jamais en superposition ni bloquant. */
+.update-banner {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between;
+  margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius-sm, 12px); background: var(--primary-light, #fde8e3); color: var(--text, #1a1a1a);
+  border: 1.5px solid var(--primary, #d4361a); font-size: 14px; font-weight: 600;
+}
+.update-banner button { min-height: 40px; padding: 6px 14px; border-radius: 10px; border: 1.5px solid var(--primary, #d4361a); background: var(--primary, #d4361a); color: #fff; font-weight: 700; cursor: pointer; }
+.update-banner button#update-later { background: transparent; color: var(--primary, #d4361a); }

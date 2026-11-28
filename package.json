@@ -7,7 +7,12 @@
     "test:unit": "node --test \"tests/*.test.js\"",
     "test:browser": "playwright test",
     "test:baseline": "npm run test:unit && npm run test:browser",
-    "start": "node serve.js"
+    "start": "node serve.js",
+    "sw:write": "node tools/sw-manifest.js --write",
+    "sw:check": "node tools/sw-manifest.js --check",
+    "release:gate": "node tools/release-gate.js",
+    "release:gate:production": "node tools/release-gate.js --production",
+    "ci:consistency": "npm run sw:check && npm run release:gate && npm run test:unit"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1"

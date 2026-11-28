@@ -463,3 +463,6 @@ function computeSafetyStop(signal) {
         : 'Continue seulement si tu te sens bien.',
   };
 }
+
+// Enregistrement du composant pour le contrôle de cohérence (voir safetyComponentsCoherent dans safety-policy.js).
+globalThis.__hfSafetyComponents = Object.assign(globalThis.__hfSafetyComponents || {}, { safety: 1 });

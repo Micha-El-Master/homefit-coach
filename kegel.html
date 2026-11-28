@@ -39,7 +39,7 @@
         <li>⏱️ Durée estimée : <strong id="kegel-duration">…</strong></li>
       </ul>
       <div id="kegel-policy" style="display:none; margin:0 0 14px;" role="status"></div>
-      <button class="btn btn-primary" id="start-kegel-btn" data-physical-entry>Commencer la routine</button>
+      <button class="btn btn-primary" id="start-kegel-btn" data-physical-entry="activity">Commencer la routine</button>
     </div>
 
     <div class="card">
@@ -145,7 +145,7 @@
   // Arrêt si la politique l'interdit en cours de routine (précautions modifiées dans un autre onglet).
   let kegelHalted = false;
   function haltKegel() {
-    kegelHalted = true;
+    kegelHalted = true; window.__hfActivityRunning = false;
     if (activeTimer) activeTimer.cancel();
     releaseWakeLock();
     location.reload();
@@ -157,8 +157,10 @@
       location.reload(); // précautions modifiées depuis l'affichage : on recalcule, aucune routine n'est lancée
       return;
     }
+    if (await applyUpdateBeforeActivity()) return; // mise à jour prête appliquée avant la routine, ou onglet en pause technique
     if (decision.requiresAcknowledgement && !(await requestSafetyAcknowledgement())) return;
     sessionStart = Date.now();
+    window.__hfActivityRunning = true;
     acquireWakeLock();
     phaseIdx = 0;
     repIdx = 0;
@@ -188,7 +190,7 @@
       stopLabel: 'Arrêter la routine',
       laterLabel: null,
       onUrgent: () => {
-        kegelHalted = true; // effacement immédiat : la routine ne peut plus ni reprendre ni être enregistrée
+        kegelHalted = true; window.__hfActivityRunning = false; // effacement immédiat : la routine ne peut plus ni reprendre ni être enregistrée
         if (activeTimer) activeTimer.cancel();
         releaseWakeLock();
       },
@@ -198,7 +200,7 @@
         kegelPausedMs = null;
       },
       onStop: () => {
-        kegelHalted = true;
+        kegelHalted = true; window.__hfActivityRunning = false;
         if (activeTimer) activeTimer.cancel();
         releaseWakeLock();
         location.href = 'dashboard.html';
@@ -250,7 +252,15 @@
     activeTimer.start();
   }
 
+  document.addEventListener('hf:tab-paused', () => {
+    kegelHalted = true; window.__hfActivityRunning = false;
+    window.__hfActivityRunning = false;
+    if (activeTimer) activeTimer.cancel();
+    releaseWakeLock();
+  });
+
   function finishKegel() {
+    window.__hfActivityRunning = false;
     if (kegelHalted) return;
     releaseWakeLock();
     const duration = Math.round((Date.now() - sessionStart) / 1000);

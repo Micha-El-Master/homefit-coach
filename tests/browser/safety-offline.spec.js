@@ -7,11 +7,10 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const SW_SOURCE = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-const CACHE = SW_SOURCE.match(/const CACHE_NAME = '([^']+)'/)[1];
-const ASSETS = [...SW_SOURCE.slice(SW_SOURCE.indexOf('const ASSETS'), SW_SOURCE.indexOf('];')).matchAll(/'([^']+)'/g)].map((m) => m[1]);
+const { CACHE, MANIFEST, cacheNames } = require('./helpers-sw');
+const ASSETS = MANIFEST.resources.map((r) => r.url);
 const SAFETY_SCRIPTS = ['js/safety-intensity.js', 'js/safety-policy.js', 'js/safety-ui.js'];
-// Contenus de la version précédente (v19, commit fe91a72), figés dans tests/fixtures/v19 : l'état réel d'une installation existante.
+// Contenus de la version v19 (commit fe91a72), figés dans tests/fixtures/v19 : l'état réel d'une installation existante.
 // (Jeu de données plutôt que `git show`, pour fonctionner aussi dans un clone superficiel de l'intégration continue.)
 const OLD = (file) => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'v19', path.basename(file)), 'utf8');
 
@@ -63,7 +62,7 @@ test('installation neuve : précache complet (v20), les trois scripts se chargen
   const errors = trackErrors(page);
   await page.goto('/index.html'); // seule page visitée en ligne
   await waitForPrecache(page);
-  expect(await page.evaluate(() => caches.keys())).toEqual([CACHE]);
+  expect(await cacheNames(page)).toEqual([CACHE]);
 
   // Chaque ressource listée, dont les trois scripts de sécurité, est dans le cache, sans qu'aucune autre page n'ait été visitée.
   const absent = await page.evaluate(async ({ name, assets }) => {
@@ -86,7 +85,8 @@ test('installation neuve : précache complet (v20), les trois scripts se chargen
   expect(loaded).toEqual({ policy: 'function', intensity: 'function', ui: 'function', version: 1 });
   // Les trois scripts sont bien les balises de la page, chargées sans connexion.
   for (const script of SAFETY_SCRIPTS) {
-    expect(await page.evaluate((src) => !!document.querySelector(`script[src="${src}"]`), script)).toBe(true);
+    // Le document porte sa génération : l'URL du script se termine par ?g=<génération> (sous-lot 0b-5).
+    expect(await page.evaluate((src) => !!document.querySelector(`script[src^="${src}?g="]`), script)).toBe(true);
   }
   await page.locator('#start-btn').click();
   await expect(page.locator('#view-work')).toBeVisible();
@@ -166,9 +166,13 @@ test('mise à jour depuis une installation v19 : le nouveau précache remplace l
   // Phase 2 : mise à jour vers le sw.js courant (v20).
   await context.unroute('**/sw.js');
   await page.evaluate(async () => { const registration = await navigator.serviceWorker.getRegistration(); await registration.update(); });
-  await expect.poll(() => page.evaluate(async () => (await caches.keys()).join(',')), { timeout: 20000 }).toBe(CACHE);
+  // La nouvelle génération est préparée EN ENTIER à côté de l'ancienne, sans l'activer ; la personne est invitée à recharger.
   await waitForPrecache(page);
-  expect(await page.evaluate(() => caches.keys())).toEqual([CACHE]); // l'ancien cache v19 est supprimé
+  expect(await cacheNames(page)).toEqual(['homefit-coach-v19', CACHE].sort());
+  await expect(page.locator('#update-banner')).toContainText('Mise à jour disponible');
+  await page.locator('#update-reload').click(); // action explicite : la nouvelle génération est activée, l'application se recharge
+  await expect.poll(() => cacheNames(page), { timeout: 20000 }).toEqual([CACHE]); // l'ancien cache v19 est supprimé après l'activation
+  await page.waitForLoadState('load');
 
   // Aucun mélange : chaque page et chaque script précachés sont identiques à ceux du serveur, y compris ceux qui étaient anciens dans la v19.
   const compared = ASSETS.filter((a) => /\.(js|html)$/.test(a) && a !== 'sw.js');
@@ -187,7 +191,7 @@ test('mise à jour depuis une installation v19 : le nouveau précache remplace l
   await expect(page.locator('#resume-card')).toBeVisible();
   const globals = await page.evaluate(() => ({
     policy: typeof evaluateSafetyPolicy, enforce: typeof enforceSafeExercises.length, gate: typeof ensureSafetyAllows, version: SAFETY_POLICY_VERSION,
-    scripts: [...document.querySelectorAll('script[src]')].map((s) => s.getAttribute('src')).filter((s) => s.includes('safety')),
+    scripts: [...document.querySelectorAll('script[src]')].map((s) => s.getAttribute('src').split('?')[0]).filter((s) => s.includes('safety')),
   }));
   expect(globals.policy).toBe('function');
   expect(globals.gate).toBe('function'); // nouvelle version de workout.html (l'ancienne n'a pas ce contrôle)
@@ -208,8 +212,11 @@ test('mise à jour depuis v19 : la reprise après mise à jour est réévaluée 
   await setProfile(page, SAFETY.chest, SAVED); // séance enregistrée, puis profil devenu « bloqué »
   await context.unroute('**/sw.js');
   await page.evaluate(async () => { const registration = await navigator.serviceWorker.getRegistration(); await registration.update(); });
-  await expect.poll(() => page.evaluate(async () => (await caches.keys()).join(',')), { timeout: 20000 }).toBe(CACHE);
   await waitForPrecache(page);
+  await expect(page.locator('#update-banner')).toContainText('Mise à jour disponible');
+  await page.locator('#update-reload').click();
+  await expect.poll(() => cacheNames(page), { timeout: 20000 }).toEqual([CACHE]);
+  await page.waitForLoadState('load');
   await context.setOffline(true);
   await page.goto('/workout.html');
   await expect(page.locator('#resume-card')).toBeVisible();

@@ -64,3 +64,8 @@ La matrice couvre les largeurs suivantes :
 - 375 px — téléphone courant
 - 390 px — téléphone moderne
 - 430 px — grand téléphone
+
+## Livraison et Service Worker (génération atomique)
+
+Après toute modification d'une page, d'un script, d'un style, d'une icône ou d'une image : `npm run sw:write` (régénère `precache-manifest.json` et les constantes de `sw.js`), puis `npm test` et `npm run test:browser`.
+La CI vérifie la cohérence (`npm run sw:check`) et bloque la production tant que des validations médicales sont en attente (`npm run release:gate:production`). Détails : `docs/service-worker-generations.md`.

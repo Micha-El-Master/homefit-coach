@@ -12,6 +12,17 @@
 
 const SAFETY_POLICY_VERSION = 1;
 
+// Cohérence des composants de sécurité (sous-lot 0b-5). Chaque script de sécurité enregistre, À SA FIN, la version de politique pour
+// laquelle il a été écrit (voir safety.js, safety-intensity.js, safety-ui.js). Le moteur refuse tout (fail-closed) si un composant
+// obligatoire manque ou appartient à une autre version : on ne peut pas confirmer qu'ils forment un ensemble cohérent, donc aucune
+// activité physique n'est autorisée. Aucune règle médicale ici : c'est une vérification d'intégrité technique.
+const SAFETY_REQUIRED_COMPONENTS = ['safety', 'intensity'];
+function safetyComponentsCoherent() {
+  const registry = typeof globalThis !== 'undefined' ? globalThis.__hfSafetyComponents : undefined;
+  if (registry === null || typeof registry !== 'object') return false;
+  return SAFETY_REQUIRED_COMPONENTS.every((name) => registry[name] === SAFETY_POLICY_VERSION);
+}
+
 const SAFETY_POLICY_ACTIONS = [
   'view',
   'start-training',
@@ -119,6 +130,10 @@ const SAFETY_POLICY_MESSAGES = {
     severity: 'caution',
     text: 'Tu as choisi de ne pas répondre au questionnaire de sécurité : HomeFit ne peut pas vérifier que les exercices te conviennent. Ta progression est limitée. Tu peux le compléter dans les réglages.',
   },
+  'components-inconsistent': {
+    severity: 'warning',
+    text: 'Les composants de sécurité de l’application ne sont pas cohérents (mise à jour incomplète ou en cours). Par prudence, aucune activité n’est proposée : recharge l’application.',
+  },
   'data-ambiguous': {
     severity: 'caution',
     text: 'Certaines informations de ton questionnaire n’ont pas pu être lues : par prudence, elles ne sont pas considérées comme « aucune situation ».',
@@ -167,6 +182,17 @@ function evaluateSafetyPolicy(profile, context) {
   let maxIntensity = 'high';
   let canStartTraining = true;
   let canOfferRecovery = true;
+
+  // 0 — composants de sécurité incohérents ou manquants : rien n'est autorisé (sauf l'affichage), quel que soit le profil.
+  const componentsOk = safetyComponentsCoherent();
+  if (!componentsOk) {
+    reasons.push('components-inconsistent');
+    raise('blocked');
+    canStartTraining = false;
+    canOfferRecovery = false;
+    maxIntensity = null;
+    addMessage('components-inconsistent');
+  }
 
   // A / B — questionnaire non renseigné ou refusé : même politique prudente ; le refus reste identifiable.
   if (state.status === 'unanswered') {
@@ -308,6 +334,7 @@ function evaluateSafetyPolicy(profile, context) {
   } else if (action === 'start-activity') {
     activityDenials(ctx.activity).forEach(deny);
   } // 'view' : toujours autorisée (affichage des messages et des pages)
+  if (!componentsOk && action !== 'view') deny('components-inconsistent');
 
   return {
     version: SAFETY_POLICY_VERSION,

@@ -101,9 +101,25 @@ doux. Classer davantage d'exercices permettrait de proposer plus, mais seulement
 
 ## 4. Comment valider un paramètre
 
-1. Le professionnel valide (ou corrige) la règle ; la décision est consignée par écrit.
-2. Dans `js/safety-policy.js` (ou `js/safety-intensity.js`), passer `status` à `'validated'` et renseigner qui a validé et quand.
+1. Le professionnel valide (ou corrige) la règle ; la décision est consignée par écrit (dossier de validation, repères M1 à M9).
+2. Dans `js/safety-policy.js` (ou `js/safety-intensity.js`), passer `status` à `'validated'` **et** renseigner `validatedBy` (qui a validé : nom et qualité) **et** `validatedOn` (date `AAAA-MM-JJ`).
 3. Adapter la règle si elle change, et les tests correspondants ; mettre à jour ce document.
-4. Tant qu'un paramètre reste `provisional`, il reste listé dans `pendingValidation`.
+4. Tant qu'un élément n'a pas ces trois champs, il reste « en attente » : il est listé dans `pendingValidation` des décisions et **bloque la production** (voir §5).
 
-Recommandation : bloquer toute mise en production grand public tant que des paramètres `provisional` subsistent.
+Aucune validation ne doit être inscrite sans pièce écrite correspondante. Ne jamais changer `status` seul : la porte de production le refuse (§5).
+
+## 5. Processus de validation médicale avant mise en production
+
+La production est **bloquée** tant que des éléments sont en attente. Ce que la porte (`npm run release:gate:production`, travail CI `production-gate`) examine :
+
+| Registre (code) | Éléments en attente aujourd'hui | À faire examiner | Qui |
+|---|---|---|---|
+| `SAFETY_POLICY_PARAMETERS` (`js/safety-policy.js`) | **12 paramètres** : `caution-tier`, `acknowledgement-content`, `restricted-progression`, `volume-cap`, `professional-advice-limits`, `intensity-classification`, `chest-blocks-training`, `chest-context-policy`, `recovery-after-chest`, `urgent-signal-handling`, `messages-wording`, `activity-classification` (règle exacte et question M1 à M9 : tableau du §2) | la règle provisoire, sa formulation, l'effet sur l'utilisateur | médical, sport + médical, ou produit + médical selon la colonne « Qui valide » du §2 |
+| `SAFETY_INTENSITY_REGISTRY` (`js/safety-intensity.js`) | **31 classifications d'intensité** (9 « low », 5 « high », 17 « unknown » : liste complète au §3) | la classification de chaque exercice ; les « unknown » doivent être classés ou confirmés comme traités « high » | sport + médical |
+| `SAFETY_ACTIVITIES` (`js/safety-policy.js`) | **2 classifications d'activités annexes** : `hydration` (non physique) et `kegel` (physique, intensité non classée) | la nature physique ou non, et l'intensité, de chaque activité | sport + médical |
+
+**Informations de validation attendues pour chaque élément :** `status: 'validated'`, `validatedBy` (texte non vide), `validatedOn` (date `AAAA-MM-JJ`).
+**Ce que vérifie la porte :** pour chaque élément des trois registres, ces trois champs. Un élément `provisional`, un `validated` sans `validatedBy`, ou sans date valide, reste en attente et la porte sort en **code 1** (production bloquée). En mode développement (`npm run release:gate`) elle liste les validations en attente et sort en code 0 : le développement n'est pas bloqué, la mise en production l'est.
+**Ce que ce document et le code ne font pas :** déclarer une validation, modifier une règle, un seuil ou une classification. Ce sont des garde-fous provisoires de produit ; aucune validation médicale n'a eu lieu.
+
+Recommandation (inchangée) : bloquer toute mise en production grand public tant que des éléments `provisional` subsistent.

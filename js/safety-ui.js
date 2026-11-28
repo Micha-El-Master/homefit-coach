@@ -209,3 +209,6 @@ function openSafetySignalDialog(options = {}) {
   group.querySelector('button').focus();
   return { close: () => close(false) };
 }
+
+// Enregistrement du composant pour le contrôle de cohérence côté page.
+globalThis.__hfSafetyComponents = Object.assign(globalThis.__hfSafetyComponents || {}, { ui: 1 });
