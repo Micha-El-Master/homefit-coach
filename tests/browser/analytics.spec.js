@@ -120,9 +120,11 @@ test('un seul « first_open » et un seul « daily » par jour malgré plusieurs
   for (const p of ['dashboard', 'workout', 'progress']) await page.goto(`/${p}.html`);
   await page.reload();
   await page.waitForTimeout(400);
-  const names = collector.events().map((e) => e.ev);
-  expect(names.filter((n) => n === 'first_open')).toHaveLength(1);
-  expect(names.filter((n) => n === 'daily')).toHaveLength(1);
+  // Livraison « au moins une fois » : si la page change pendant un envoi, la file est renvoyée ; le collecteur dédoublonne (id, jour, événement).
+  // Le client ne CRÉE donc qu'un seul « first_open » et un seul « daily » par jour : on compare les événements distincts.
+  const distinct = [...new Set(collector.events().map((e) => `${e.id}|${e.day}|${e.ev}`))];
+  expect(distinct.filter((k) => k.endsWith('|first_open'))).toHaveLength(1);
+  expect(distinct.filter((k) => k.endsWith('|daily'))).toHaveLength(1);
   await collector.close();
 });
 

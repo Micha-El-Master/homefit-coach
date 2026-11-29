@@ -25,6 +25,7 @@ Le collecteur et le Centre de contrôle vivent dans un **dépôt privé distinct
 
 - `POST /collect`, corps JSON `{ "v": 1, "events": [ ... ] }`, 1 à 50 événements, corps ≤ 8 Ko. Réponse `204` (ou `200`) ; CORS `Access-Control-Allow-Origin` limité à l'origine de l'application.
 - Chaque événement : `{ v:1, id:/^[0-9a-f]{32}$/, ev, day:"YYYY-MM-DD", ...champs }`. Validation **stricte et identique à `ANALYTICS_EVENTS`** : liste blanche d'événements, champs exacts, énumérations, `ms` ∈ [0 ; 60000]. Un événement invalide est rejeté (ne jamais « réparer »). `day` ∈ [aujourd'hui − 8 j ; aujourd'hui + 1 j].
+- Livraison « au moins une fois » : le client ne vide sa file qu'après une réponse positive ; si la page change pendant un envoi, des événements peuvent être renvoyés. Le dédoublonnage côté collecteur est donc **obligatoire**.
 - Dédoublonnage : `(id, ev, day)` unique pour `first_open`, `daily`, `perf`, `checkin_completed` ; limites par jour et par `id` pour `error` (5) et `storage_fail` (3). Limitation de débit par `id`.
 - **Adresse IP et User-Agent : ne jamais les stocker, ne jamais les journaliser, ne jamais les transmettre** (le client n'envoie rien de plus que le corps ; le collecteur doit désactiver les journaux de requêtes détaillés, n'utiliser l'IP que pour la limitation de débit en mémoire/jeton éphémère, puis l'oublier).
 - Aucun cookie, aucun en-tête d'identification ; pas de géolocalisation.
