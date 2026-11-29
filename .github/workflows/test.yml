@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
@@ -13,6 +14,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Cohérence des générations du Service Worker (ressources, empreintes, versions, références de pages) : échoue si le manifeste
+      # n'est pas régénéré (npm run sw:write) ou si une relation critique est rompue. Puis rapport de la porte médicale (mode développement).
+      - run: npm run sw:check
+      - run: npm run release:gate
       - run: npm test
 
   browser:
@@ -32,3 +37,18 @@ jobs:
           name: playwright-traces
           path: test-results/
           retention-days: 7
+
+  # PORTE DE PRODUCTION : échoue tant qu'une validation médicale est en attente (paramètres de sécurité « provisional »).
+  # Elle ne valide rien : elle refuse. Elle s'exécute à CHAQUE événement (pull request, push sur main, lancement manuel) et SANS condition
+  # `if` ni dépendance : un contrôle « ignoré » (skipped) compte comme réussi dans les règles de protection de GitHub, ce qui l'aurait rendu
+  # contournable. Pour qu'elle bloque réellement la mise en production, le contrôle « production-gate » doit être déclaré REQUIS dans la
+  # protection de la branche de publication (main) : voir docs/service-worker-generations.md (« Protection de branche »).
+  production-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run sw:check
+      - run: npm run release:gate:production

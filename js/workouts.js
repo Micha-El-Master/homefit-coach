@@ -236,12 +236,26 @@ function getProgressionFactor(week) {
 }
 
 // mode : 'standard', 'phase2' (+20 % sur tout le cycle) ou 'maintenance' (niveau constant, sans semaines allégées).
-function scaleExercise(exercise, level, week = 1, feeling = null, mode = 'standard', volume = 1) {
-  const progression = mode === 'maintenance' ? 1 : getProgressionFactor(week);
-  const factor = getLevelFactor(level) * progression * (mode === 'phase2' ? 1.2 : 1) * (FEELING_FACTOR[feeling] || 1) * volume;
-  const delta = getAdjustments()[exercise.id] || 0;
+// `policy` (facultative, résultat de evaluateSafetyPolicy) : sans elle, comportement historique. Avec elle, aucune augmentation
+// au-delà de ce qu'elle autorise (niveau plafonné, progression, phase 2, ressenti « facile », « trop facile », série en plus) ;
+// les réductions (semaine allégée, ressenti « dur », baisses mémorisées, reprise après jeûne) restent toujours appliquées.
+function scaleExercise(exercise, level, week = 1, feeling = null, mode = 'standard', volume = 1, policy = null) {
+  const limited = policy !== null && policy !== undefined;
+  const allowIncrease = !limited || policy.allowIncrease === true;
+  const allowPhase2 = !limited || policy.allowPhase2 === true;
+  const allowAdjustUp = !limited || policy.allowAdjustUp === true;
+  const cap = limited && typeof policy.volumeCap === 'number' ? policy.volumeCap : null;
+  let progression = mode === 'maintenance' ? 1 : getProgressionFactor(week);
+  if (!allowIncrease) progression = Math.min(progression, 1);
+  let levelFactor = getLevelFactor(level);
+  if (cap !== null) levelFactor = Math.min(levelFactor, cap);
+  const feelingFactor = feeling === 'facile' && !allowIncrease ? 1 : (FEELING_FACTOR[feeling] || 1);
+  let factor = levelFactor * progression * (mode === 'phase2' && allowPhase2 ? 1.2 : 1) * feelingFactor * volume;
+  if (cap !== null) factor = Math.min(factor, cap);
+  let delta = getAdjustments()[exercise.id] || 0;
+  if (!allowAdjustUp) delta = Math.min(delta, 0);
   const phase = getWeekPhase(week, mode);
-  const extraSet = mode !== 'maintenance' && week >= 9 && !phase.deload && exercise.sets === 3 ? 1 : 0;
+  const extraSet = allowIncrease && mode !== 'maintenance' && week >= 9 && !phase.deload && exercise.sets === 3 ? 1 : 0;
   const scaled = { ...exercise, sets: exercise.sets + extraSet };
   if (exercise.reps) {
     scaled.reps = Math.max(1, Math.round(exercise.reps * factor) + delta);
@@ -266,10 +280,11 @@ const GOAL_NOTES = {
   discipline: 'Programme habitude : séances raccourcies (un exercice de moins) pour installer la routine.',
 };
 
-function applyGoalVariant(session, goal) {
+function applyGoalVariant(session, goal, policy = null) {
   const base = session.exercises.map((ex) => ({ ...ex }));
-  if (goal === 'muscle') return base.map((ex, i) => (i < 2 ? { ...ex, sets: ex.sets + 1 } : ex));
-  if (goal === 'perte') return [...base, { ...FINISHERS[session.title] }];
+  const growth = !policy || policy.allowIncrease === true; // « muscle » et « perte » ajoutent du volume : interdits sans augmentation
+  if (goal === 'muscle') return growth ? base.map((ex, i) => (i < 2 ? { ...ex, sets: ex.sets + 1 } : ex)) : base;
+  if (goal === 'perte') return growth ? [...base, { ...FINISHERS[session.title] }] : base;
   if (goal === 'discipline') return base.slice(0, -1);
   return base;
 }
@@ -289,7 +304,11 @@ function isFeasible(id, equipment) {
 
 // Remplace chaque exercice infaisable par une alternative faisable (sinon par un repli de la catégorie),
 // et le retire s'il n'existe rien de nouveau à proposer dans la séance.
-function applyEquipment(exercises, equipment) {
+// `profile` (facultatif) : un remplaçant incompatible avec les précautions déclarées n'est jamais choisi ;
+// `policy` (facultative) : ni un remplaçant au-dessus du plafond d'intensité.
+function applyEquipment(exercises, equipment, profile = null, policy = null) {
+  const isSafe = (id) => (!profile || typeof evaluateExerciseCompatibility !== 'function' || evaluateExerciseCompatibility(id, profile).compatible)
+    && (!policy || typeof isExerciseIntensityAllowed !== 'function' || isExerciseIntensityAllowed(id, policy.maxIntensity));
   const out = [];
   let replaced = 0;
   let dropped = 0;
@@ -301,7 +320,7 @@ function applyEquipment(exercises, equipment) {
     const data = EXERCISES[ex.id];
     const candidates = [...(data.alternatives || []), ...(FALLBACKS_BY_CATEGORY[data.category] || [])];
     const sub = candidates.find(
-      (c) => isFeasible(c, equipment) && !exercises.some((e) => e.id === c) && !out.some((o) => o.id === c)
+      (c) => isFeasible(c, equipment) && isSafe(c) && !exercises.some((e) => e.id === c) && !out.some((o) => o.id === c)
     );
     if (!sub) {
       dropped++;
@@ -325,12 +344,31 @@ function applyEquipment(exercises, equipment) {
 // Message selon la phase de jeûne du jour (null hors jeûne).
 function getFastNote(phase) {
   if (!phase) return null;
+  // Si l'entraînement n'est pas autorisé (ou si la politique est illisible), aucun texte n'annonce ni n'incite une séance.
+  if (phase.phase !== 'fast' && !isTrainingAuthorizedNow()) {
+    return phase.phase === 'refeed'
+      ? `Reprise après le jeûne, jour ${phase.day} sur ${phase.refeedDays} : aucune séance n'est proposée par précaution. Bois régulièrement.`
+      : 'Veille du jeûne : aucune séance n\'est proposée par précaution. Prévois de l\'eau, des tisanes et du bouillon.';
+  }
   if (phase.phase === 'fast') return `Jeûne, jour ${phase.day} sur ${phase.days} : pas d'effort intense. Arrête-toi, assieds-toi et bois si tu as un vertige, des palpitations ou des nausées.`;
   if (phase.phase === 'refeed') return `Reprise après le jeûne, jour ${phase.day} sur ${phase.refeedDays} : séance à ${Math.round(phase.factor * 100)} % du volume. Remonte en douceur.`;
   return 'Veille du jeûne : dernière séance complète. Prévois un repas léger, de l\'eau, des tisanes et du bouillon.';
 }
 
-function getRecoveryWorkout() {
+// Texte à afficher quand la politique interdit la séance (messages de gravité « warning », sans diagnostic).
+function safetyPolicyNote(policy) {
+  return policy.messages.filter((m) => m.severity === 'warning').map((m) => m.text).join(' ') || null;
+}
+
+// La récupération n'est pas automatiquement sûre : la politique décide d'abord (interdite en cas de symptômes thoraciques déclarés),
+// puis la routine passe, comme toute séance, par le garde-fou central (précautions et plafond d'intensité).
+function getRecoveryWorkout(profile = getProfile()) {
+  const policy = evaluateSafetyPolicy(profile, { action: 'start-recovery' });
+  const blocked = !policy.canOfferRecovery;
+  const safe = blocked
+    ? { exercises: [], removed: [], added: [], status: 'impossible' }
+    : enforceSafeExercises(RECOVERY_ROUTINE.map((ex) => ({ ...ex })), profile, policy);
+  const safetyNote = blocked ? safetyPolicyNote(policy) : describeSafetyEnforcement(safe);
   return {
     type: 'training',
     recovery: true,
@@ -342,35 +380,67 @@ function getRecoveryWorkout() {
     feeling: null,
     goalNote: null,
     equipmentNote: null,
+    ...(safetyNote ? { safetyNote } : {}),
+    safetyStatus: blocked ? 'blocked' : safe.status,
     fastNote: getFastNote(fastPhaseOn(todayISO())),
-    exercises: RECOVERY_ROUTINE.map((ex) => ({ ...ex })),
+    exercises: safe.exercises,
+    policy,
   };
 }
 
 function getTodayWorkout(profile, title) {
-  if (title === RECOVERY_TITLE) return getRecoveryWorkout();
+  if (title === RECOVERY_TITLE) return getRecoveryWorkout(profile);
   const day = SESSION_CYCLE.find((s) => s.title === (title || getNextSessionTitle())) || SESSION_CYCLE[0];
   const level = profile ? (profile.levelScore || profile.level) : 'intermediaire';
   const goal = profile ? profile.goal : 'forme';
   const progress = getProgramProgress();
   const week = progress ? progress.week : 1;
   const mode = progress ? progress.mode : 'standard';
-  const feeling = getFeelingTrend();
+  // 1. La politique de sécurité est évaluée en premier, à chaque génération (jamais une ancienne décision).
+  const policy = evaluateSafetyPolicy(profile, { action: 'start-training' });
   const fastPhase = fastPhaseOn(todayISO());
+  if (!policy.canStartTraining) {
+    // Entraînement interdit : aucun exercice n'est généré (ni séance, ni progression, ni adaptation possible ensuite).
+    return {
+      ...day,
+      week,
+      mode,
+      phase: getWeekPhase(week, mode),
+      feeling: null,
+      goalNote: null,
+      equipmentNote: null,
+      safetyNote: safetyPolicyNote(policy),
+      safetyStatus: 'blocked',
+      fastNote: getFastNote(fastPhase),
+      exercises: [],
+      policy,
+    };
+  }
+  const trend = getFeelingTrend();
+  const feeling = trend === 'facile' && !policy.allowIncrease ? null : trend; // « plus intense » n'est jamais appliqué si interdit
   const volume = fastPhase && fastPhase.phase === 'refeed' ? fastPhase.factor : 1;
-  let planned = applyGoalVariant(day, goal);
+  // 2. Contenu autorisé. « muscle » et « perte » ajoutent du volume : écartés si la politique n'autorise aucune augmentation.
+  let planned = applyGoalVariant(day, goal, policy);
   let safetyResult = { exercises: planned, blocked: 0, replaced: 0, unknown: 0 };
   if (typeof applySafetyToExercises === 'function') {
     safetyResult = applySafetyToExercises(planned, profile);
   }
   planned = safetyResult.exercises;
-  const equipped = applyEquipment(planned, getSettings().equipment);
+  // 3. Matériel, puis 4. garde-fou central (précautions + plafond d'intensité) : un remplaçant d'équipement ne doit
+  // jamais réintroduire un exercice écarté.
+  const equipped = applyEquipment(planned, getSettings().equipment, profile, policy);
+  const afterEquipment = enforceSafeExercises(equipped.exercises, profile, policy);
+  equipped.exercises = afterEquipment.exercises;
   let filled = 0;
   if (typeof fillWithGentleExercises === 'function') {
     const topUp = fillWithGentleExercises(equipped.exercises, profile);
     equipped.exercises = topUp.exercises;
     filled = topUp.added;
   }
+  // Verrou final, après le complément de mouvements doux : la séance retournée respecte toujours les précautions.
+  // 6. Dernière vérification de sécurité.
+  const finalGuard = enforceSafeExercises(equipped.exercises, profile, policy);
+  equipped.exercises = finalGuard.exercises;
 
   let equipmentNote = null;
   if (equipped.replaced || equipped.dropped) {
@@ -395,6 +465,9 @@ function getTodayWorkout(profile, title) {
   if (typeof fillWithGentleExercises === 'function' && equipped.exercises.length < SAFETY_MIN_EXERCISES) {
     safetyNote = `${safetyNote ? safetyNote + ' ' : ''}Peu d'exercices sont compatibles avec tes précautions : demande l'avis d'un professionnel qualifié pour adapter ta séance.`;
   }
+  // Ce que les garde-fous ont dû corriger après coup (normalement rien : le matériel tient déjà compte du profil).
+  const lateNote = describeSafetyEnforcement({ ...afterEquipment, status: 'complete' }) || describeSafetyEnforcement({ ...finalGuard, status: 'complete' });
+  if (lateNote) safetyNote = `${safetyNote ? safetyNote + ' ' : ''}${lateNote}`;
 
   return {
     ...day,
@@ -402,12 +475,66 @@ function getTodayWorkout(profile, title) {
     mode,
     phase: getWeekPhase(week, mode),
     feeling,
-    goalNote: GOAL_NOTES[goal] || null,
+    // La note de l'objectif décrit un volume en plus : elle n'est pas affichée si cette augmentation n'est pas appliquée.
+    goalNote: (goal === 'muscle' || goal === 'perte') && !policy.allowIncrease ? null : (GOAL_NOTES[goal] || null),
     equipmentNote,
     safetyNote,
+    safetyStatus: finalGuard.status,
     fastNote: getFastNote(fastPhase),
-    exercises: equipped.exercises.map((ex) => scaleExercise(ex, level, week, feeling, mode, volume)),
+    exercises: equipped.exercises.map((ex) => scaleExercise(ex, level, week, feeling, mode, volume, policy)),
+    policy,
   };
+}
+
+// Adaptations proposées par le coach (coach.html), appliquées à une séance déjà filtrée par la sécurité.
+// Les transformations sont celles qui étaient écrites dans workout.html ; la seule différence est que le garde-fou
+// central repasse à la fin : aucune adaptation ne peut réintroduire un exercice incompatible avec les précautions.
+// La politique est réévaluée à chaque appel : une adaptation interdite (type inconnu, entraînement bloqué) n'est PAS appliquée.
+// Une adaptation ne peut que réduire ou substituer : elle n'assouplit jamais la politique.
+// Retourne { exercises, restSeconds, guard, policy, denied? } (guard : résultat de enforceSafeExercises).
+function applyCoachAdaptation(exercises, adaptation, profile, restSeconds) {
+  const policy = evaluateSafetyPolicy(profile, { action: 'coach-adapt', adaptation });
+  if (!policy.allowed) {
+    const guard = enforceSafeExercises(exercises, profile, policy);
+    return { exercises: guard.exercises, restSeconds, guard, policy, denied: true };
+  }
+  let list = exercises;
+  let rest = restSeconds;
+  const type = adaptation && adaptation.type;
+  if (type === 'reduce-sets' || type === 'light') {
+    list = list.map((ex) => ({ ...ex, sets: Math.max(1, ex.sets - 1) }));
+  }
+  if (type === 'shorter-rest' || type === 'light') {
+    rest = Math.min(rest, 30);
+  }
+  if (type === 'no-equipment') {
+    list = applyEquipment(list, [], profile, policy).exercises;
+  }
+  if (type === 'mini') {
+    list = list.slice(0, 3).map((ex) => ({ ...ex, sets: Math.min(2, ex.sets) }));
+  }
+  if (type === 'comeback') {
+    list = list.map((ex) => ({
+      ...ex,
+      sets: Math.max(1, ex.sets - 1),
+      ...(ex.reps ? { reps: Math.max(1, Math.round(ex.reps * 0.8)) } : {}),
+      ...(ex.holdSeconds ? { holdSeconds: Math.max(10, Math.round(ex.holdSeconds * 0.8)) } : {}),
+    }));
+  }
+  if (type === 'swap-categories') {
+    const categories = Array.isArray(adaptation.categories) ? adaptation.categories : [];
+    list = list.map((ex) => {
+      const data = EXERCISES[ex.id];
+      if (data && categories.includes(data.category) && data.alternatives && data.alternatives.length) {
+        // Première alternative compatible avec les précautions (la première tout court sans restriction).
+        const alt = data.alternatives.find((id) => evaluateExerciseCompatibility(id, profile).compatible && isExerciseIntensityAllowed(id, policy.maxIntensity));
+        if (alt) return { ...ex, id: alt };
+      }
+      return ex;
+    });
+  }
+  const guard = enforceSafeExercises(list, profile, policy);
+  return { exercises: guard.exercises, restSeconds: rest, guard, policy };
 }
 
 function getMotivationalMessage(dayNumber) {

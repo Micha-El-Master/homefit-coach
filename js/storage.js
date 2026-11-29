@@ -16,6 +16,7 @@ const STORAGE_KEYS = {
   IN_PROGRESS: 'hfc_inprogress',
   RECOVERY: 'hfc_recovery',
   CHALLENGES: 'hfc_challenges',
+  SAFETY_SUSPENSION: 'hfc_safety_suspension',
 };
 
 function readJSON(key, fallback) {
@@ -45,11 +46,33 @@ function getProfile() {
 }
 
 function saveProfile(profile) {
-  return writeJSON(STORAGE_KEYS.PROFILE, profile);
+  const saved = writeJSON(STORAGE_KEYS.PROFILE, profile);
+  if (saved) syncSafetySuspension(); // un blocage décidé dans les réglages est mémorisé tout de suite (gestion neutre de la série)
+  return saved;
 }
 
 function hasProfile() {
   return !!getProfile();
+}
+
+// ───────────── Accusé de compréhension avant la première séance ─────────────
+// Demandé lorsque le questionnaire de sécurité n'est pas renseigné (« unanswered ») ou a été refusé (facette `declined`).
+// Ce n'est ni une autorisation médicale, ni une dispense de responsabilité, ni une garantie de sécurité.
+// Les textes (SAFETY_ACK_TEXT, SAFETY_ACK_BUTTON_LABEL) et la décision (requiresAcknowledgement) viennent de safety-policy.js ;
+// l'interface (fenêtre de confirmation) est dans safety-ui.js.
+
+function needsSafetyAcknowledgement(profile = getProfile()) {
+  return evaluateSafetyPolicy(profile, { action: 'view' }).requiresAcknowledgement;
+}
+
+// Enregistre « j'ai compris » (date du jour). Sans effet pour les états « none » et « declared ».
+function acknowledgeSafetyNotice(todayIso = todayISO()) {
+  const profile = getProfile();
+  if (!profile) return false;
+  const state = deriveSafetyState(profile);
+  if (state.status !== 'unanswered' && !state.declined) return true;
+  profile.safety = buildSafetyRecord({ ...state, acknowledgedAt: todayIso });
+  return saveProfile(profile);
 }
 
 function getSessionLog() {
@@ -209,6 +232,11 @@ function getAdjustments() {
 // Écart de répétitions (ou de secondes) mémorisé par exercice via « trop dur / trop facile ».
 function changeAdjustment(exerciseId, delta) {
   const adj = getAdjustments();
+  // Politique de sécurité : une hausse n'est jamais mémorisée si elle est interdite (les baisses restent toujours possibles).
+  // Fail-closed : sans moteur de sécurité (ou si l'évaluation échoue), aucune hausse n'est mémorisée.
+  if (delta > 0 && (typeof evaluateSafetyPolicy !== 'function' || !evaluateSafetyPolicy(getProfile(), { action: 'adjust-up' }).allowed)) {
+    return adj[exerciseId] || 0;
+  }
   adj[exerciseId] = (adj[exerciseId] || 0) + delta;
   writeJSON(STORAGE_KEYS.ADJUST, adj);
   return adj[exerciseId];
@@ -362,6 +390,9 @@ function joinCohort(dateIso, todayIso = todayISO()) {
 }
 
 function startNextCycle(mode) {
+  if (typeof evaluateSafetyPolicy !== 'function' || !evaluateSafetyPolicy(getProfile(), { action: 'start-cycle', mode }).allowed) {
+    throw new Error('Ce programme n’est pas disponible avec tes précautions actuelles.');
+  }
   const profile = getProfile();
   profile.streakStart = profile.streakStart || profile.startDate;
   profile.startDate = todayISO();
@@ -382,6 +413,66 @@ function mondayOf(d) {
   return m;
 }
 
+// Suspension de sécurité (jours où l'entraînement était interdit par la politique). Gestion NEUTRE : un jour suspendu n'est ni une séance
+// ni un jour manqué ; il ne crée ni dette ni rattrapage, ne casse pas la série et ne donne aucune récompense. Règle de produit provisoire
+// (aucune valeur médicale). Seuls des jours (dates ISO) sont conservés : jamais le motif ni la situation déclarée.
+const MAX_SAFETY_SUSPENSION_DAYS = 800;
+
+// Liste normalisée : dates valides, sans doublon, triées ; au-delà du plafond, seuls les jours les plus anciens sont écartés.
+function normalizeSuspensionDays(list) {
+  const days = Array.isArray(list) ? [...new Set(list.filter((d) => typeof d === 'string' && isIsoDate(d)))].sort() : [];
+  return days.slice(-MAX_SAFETY_SUSPENSION_DAYS);
+}
+
+function getSafetySuspensionDays() {
+  return normalizeSuspensionDays(readJSON(STORAGE_KEYS.SAFETY_SUSPENSION, []));
+}
+
+// Règle de fusion (import, restauration) : UNION des jours. Une suspension n'est jamais raccourcie ni effacée par une sauvegarde,
+// quelle qu'elle soit (ancienne, sans cette donnée, ou issue d'un autre appareil) : c'est la règle la plus prudente.
+function mergeSafetySuspension(...lists) {
+  return normalizeSuspensionDays([].concat(...lists.map((l) => (Array.isArray(l) ? l : []))));
+}
+
+function recordSafetySuspension(iso = todayISO()) {
+  if (!isIsoDate(iso)) return false;
+  const days = getSafetySuspensionDays();
+  if (days.includes(iso)) return true;
+  return writeJSON(STORAGE_KEYS.SAFETY_SUSPENSION, normalizeSuspensionDays([...days, iso]));
+}
+
+// L'entraînement est-il interdit en ce moment ? Moteur absent ou illisible : on ne peut pas le dire, rien n'est neutralisé.
+function isTrainingSuspendedNow() {
+  if (typeof evaluateSafetyPolicy !== 'function') return false;
+  try {
+    return evaluateSafetyPolicy(getProfile(), { action: 'view' }).canStartTraining === false;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Fail-closed (textes et parcours qui INCITENT à s'entraîner) : vrai seulement si la politique a pu être évaluée ET autorise l'entraînement.
+function isTrainingAuthorizedNow() {
+  if (typeof evaluateSafetyPolicy !== 'function') return false;
+  try {
+    return evaluateSafetyPolicy(getProfile(), { action: 'view' }).canStartTraining === true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Mémorise aujourd'hui comme jour suspendu si l'entraînement est interdit (appelé au chargement de chaque page).
+function syncSafetySuspension() {
+  if (isTrainingSuspendedNow()) recordSafetySuspension();
+}
+
+// Ensemble des jours suspendus, aujourd'hui compris si l'interdiction est en cours.
+function getSuspendedDaySet() {
+  const set = new Set(getSafetySuspensionDays());
+  if (isTrainingSuspendedNow()) set.add(todayISO());
+  return set;
+}
+
 // Plan de la semaine (lun-dim) : jours d'entraînement choisis, + rattrapage.
 // Un jour d'entraînement passé sans séance « crée une dette » : le premier jour de repos suivant
 // de la même semaine devient un jour d'entraînement (rescue) pour garder la série.
@@ -393,6 +484,7 @@ function getWeekPlan(now = new Date()) {
   const todayIso = isoOf(now);
   const profile = getProfile();
   const startIso = profile ? profile.streakStart || profile.startDate : '0000-00-00';
+  const suspendedDays = getSuspendedDaySet();
   let debt = 0;
   const days = [];
 
@@ -412,6 +504,11 @@ function getWeekPlan(now = new Date()) {
     const fastPhase = fastPhaseOn(iso);
     if (fastPhase && fastPhase.phase === 'fast') {
       days.push({ iso, weekday: d.getDay(), type: 'fast', fastDay: fastPhase.day, fastDays: fastPhase.days, rescue: false, done, missed: false, isPast, isToday: iso === todayIso });
+      continue;
+    }
+    // Jour suspendu par précaution (sans séance) : ni séance attendue, ni jour manqué, ni dette, ni rattrapage.
+    if (suspendedDays.has(iso) && !done) {
+      days.push({ iso, weekday: d.getDay(), type: planned.has(d.getDay()) ? 'training' : 'rest', rescue: false, done, missed: false, suspended: true, isPast, isToday: iso === todayIso });
       continue;
     }
     let type = planned.has(d.getDay()) ? 'training' : 'rest';
@@ -441,6 +538,7 @@ function getStreak() {
   const startMonday = mondayOf(new Date(streakStart + 'T00:00:00'));
   const currentMonday = mondayOf(new Date());
   let streak = 0;
+  const suspendedDays = getSuspendedDaySet();
 
   for (let monday = new Date(currentMonday); monday >= startMonday; monday.setDate(monday.getDate() - 7)) {
     const sunday = new Date(monday);
@@ -458,7 +556,11 @@ function getStreak() {
 
     if (count >= target) {
       streak++;
-    } else if (monday.getTime() !== currentMonday.getTime()) {
+    } else if (monday.getTime() === currentMonday.getTime()) {
+      // la semaine en cours ne casse jamais la série
+    } else if ([...suspendedDays].some((d) => d >= from && d <= to)) {
+      // Semaine neutralisée par une suspension de sécurité : ni +1 (aucune séance fictive, aucune récompense), ni rupture.
+    } else {
       break;
     }
   }
@@ -479,6 +581,8 @@ function collectExportData() {
     shopping: readJSON(STORAGE_KEYS.SHOPPING, []),
     recovery: getRecoveryLog(),
     challenges: getChallengeData(),
+    // Mémoire de suspension de sécurité : dates seules (aucun motif, aucun symptôme).
+    safetySuspension: getSafetySuspensionDays(),
   };
 }
 
@@ -555,6 +659,7 @@ function migrateImportData(data) {
   if (migrated.water === undefined) migrated.water = {};
   if (migrated.shopping === undefined) migrated.shopping = [];
   if (migrated.recovery === undefined) migrated.recovery = [];
+  if (migrated.safetySuspension === undefined) migrated.safetySuspension = []; // anciennes sauvegardes : compatibles
   return migrated;
 }
 
@@ -585,11 +690,20 @@ function validateImportData(data) {
   if (migrated.profile.safety !== undefined) {
     const safety = migrated.profile.safety;
     const allowed = ['knees', 'back', 'shoulders', 'balance', 'mobility', 'professional_advice', 'chest_symptoms'];
+    // Sous-lot 0b-1 : `status` (unanswered | declined | none | declared), `chestContext`, `chestSymptoms`, `answeredAt`
+    // et `acknowledgedAt` sont facultatifs : les anciennes sauvegardes (sans ces champs) restent valides.
+    const optionalDate = (value) => value === undefined || value === null || (typeof value === 'string' && isIsoDate(value));
     if (!isPlainObject(safety)
         || (safety.responded !== undefined && typeof safety.responded !== 'boolean')
         || (safety.preferNot !== undefined && typeof safety.preferNot !== 'boolean')
         || (safety.returnAfterPause !== undefined && typeof safety.returnAfterPause !== 'boolean')
         || (safety.professionalAdvice !== undefined && typeof safety.professionalAdvice !== 'boolean')
+        || (safety.chestSymptoms !== undefined && typeof safety.chestSymptoms !== 'boolean')
+        || (safety.declined !== undefined && typeof safety.declined !== 'boolean')
+        || (safety.status !== undefined && !['unanswered', 'declined', 'none', 'declared'].includes(safety.status))
+        || (safety.chestContext !== undefined && !['unspecified', 'new_or_unexplained', 'evaluated'].includes(safety.chestContext))
+        || !optionalDate(safety.answeredAt)
+        || !optionalDate(safety.acknowledgedAt)
         || (safety.limitations !== undefined && (!Array.isArray(safety.limitations)
           || safety.limitations.some((id) => typeof id !== 'string' || !allowed.includes(id))))) {
       throw new Error('Précautions physiques invalides');
@@ -647,7 +761,138 @@ function validateImportData(data) {
   }
   if (migrated.recovery.length > MAX_IMPORT_SESSIONS) throw new Error('Historique de récupération invalide');
   if (migrated.challenges !== undefined && !isPlainObject(migrated.challenges)) throw new Error('Défis invalides');
+  // Mémoire de suspension : uniquement des dates ISO (chaînes), en nombre borné, pas plus tard que demain (marge de fuseau).
+  // Toute autre forme (objet, motif, symptôme, nombre…) est refusée AVANT toute utilisation.
+  const suspension = migrated.safetySuspension;
+  const latestAllowed = addDaysISO(todayISO(), 1);
+  if (!Array.isArray(suspension) || suspension.length > MAX_SAFETY_SUSPENSION_DAYS
+      || suspension.some((d) => typeof d !== 'string' || !isIsoDate(d) || d > latestAllowed)) {
+    throw new Error('Mémoire de suspension invalide');
+  }
+  migrated.safetySuspension = normalizeSuspensionDays(suspension);
   return migrated;
+}
+
+// ───────────── Import : fusion prudente des précautions (sous-lot 0b-1, décision F1) ─────────────
+// Un import remplace le profil, mais jamais en effaçant silencieusement une précaution ni une information indépendante.
+// La fusion opère sur les FACETTES du questionnaire (voir safety.js), pas sur le seul résumé `status` :
+//  - `limitations` : union des deux côtés, aucune situation n'est retirée ;
+//  - `declined`    : vrai si l'un des deux côtés a refusé de répondre (le refus reste identifiable, même avec des situations) ;
+//  - `status`      : recalculé à partir des facettes (declared > declined > none > unanswered), donc jamais en contradiction ;
+//    « aucune situation » est contredit par toute situation ou tout refus de l'autre côté : il s'efface alors (contradiction
+//    résolue, pas une perte d'information) ; « unanswered » n'apporte aucune information ;
+//  - sauvegarde SANS champ safety : les précautions actuelles sont conservées telles quelles (jamais lues comme « aucune situation ») ;
+//  - contexte thoracique : le plus prudent des deux (new_or_unexplained > unspecified > evaluated).
+const SAFETY_CHEST_CONTEXT_RANK = { evaluated: 1, unspecified: 2, new_or_unexplained: 3 };
+
+function summarizeSafetyState(state) {
+  return { status: state.status, limitations: state.limitations.slice(), declined: state.declined, chestContext: state.chestContext };
+}
+
+// Enregistrement à stocker : rien si le questionnaire est non renseigné et sans accusé de compréhension.
+function safetyRecordOrUndefined(state) {
+  const record = buildSafetyRecord(state);
+  return record.status === 'unanswered' && !record.acknowledgedAt ? undefined : record;
+}
+
+function planSafetyImport(currentProfile, incomingProfile) {
+  const current = deriveSafetyState(currentProfile);
+  const incoming = deriveSafetyState(incomingProfile);
+
+  if (!incoming.hasRecord) {
+    return {
+      incomingHasSafety: false,
+      record: current.hasRecord ? safetyRecordOrUndefined(current) : undefined,
+      current: summarizeSafetyState(current),
+      incoming: summarizeSafetyState(incoming),
+      result: summarizeSafetyState(current),
+      added: [],
+      kept: current.limitations.slice(),
+      declinedKept: false,
+    };
+  }
+
+  const limitations = SAFETY_LIMITATION_IDS.filter((id) => current.limitations.includes(id) || incoming.limitations.includes(id));
+  const declined = current.declined || incoming.declined;
+  const answeredNone = [current, incoming].some((s) => s.status === 'none');
+  const status = limitations.length ? 'declared' : declined ? 'declined' : answeredNone ? 'none' : 'unanswered';
+  const chestSides = [current, incoming].filter((s) => s.chestSymptoms);
+  const chestContext = chestSides.length
+    ? chestSides.map((s) => s.chestContext).sort((a, b) => SAFETY_CHEST_CONTEXT_RANK[b] - SAFETY_CHEST_CONTEXT_RANK[a])[0]
+    : 'unspecified';
+  const latest = (values) => values.filter(Boolean).sort().pop() || null;
+  const merged = {
+    status,
+    limitations,
+    declined,
+    chestContext,
+    returnAfterPause: current.returnAfterPause || incoming.returnAfterPause,
+    answeredAt: status === 'unanswered' ? null : latest([current, incoming].filter((s) => s.status !== 'unanswered').map((s) => s.answeredAt)),
+    // L'accusé de compréhension se rapporte au refus ou à l'absence de réponse : on garde le plus récent des deux côtés concernés.
+    acknowledgedAt: latest([current, incoming].filter((s) => s.status === 'unanswered' || s.declined).map((s) => s.acknowledgedAt)),
+  };
+  return {
+    incomingHasSafety: true,
+    record: safetyRecordOrUndefined(merged),
+    current: summarizeSafetyState(current),
+    incoming: summarizeSafetyState(incoming),
+    result: { status, limitations: limitations.slice(), declined, chestContext },
+    added: limitations.filter((id) => !current.limitations.includes(id)),
+    kept: limitations.filter((id) => current.limitations.includes(id) && !incoming.limitations.includes(id)),
+    // Refus de répondre présent sur l'appareil mais absent de la sauvegarde (et conservé).
+    declinedKept: current.declined && !incoming.declined,
+  };
+}
+
+// Profil à enregistrer : le profil importé, avec les précautions issues de la fusion.
+function applySafetyImportPlan(profile, plan) {
+  const next = { ...profile };
+  if (plan.record === undefined) delete next.safety;
+  else next.safety = plan.record;
+  return next;
+}
+
+// ───────────── Restauration de la copie locale : protection des précautions ─────────────
+// Restaurer « exactement » la copie peut retirer une précaution déclarée depuis (ou un refus de répondre, ou rendre le
+// contexte thoracique moins prudent). Ce plan détecte ces pertes AVANT toute écriture ; la restauration les exige confirmées.
+function planSafetyRestore(currentProfile, backupProfile) {
+  const current = deriveSafetyState(currentProfile);
+  const backup = deriveSafetyState(backupProfile);
+  const lostLimitations = current.limitations.filter((id) => !backup.limitations.includes(id));
+  const gainedLimitations = backup.limitations.filter((id) => !current.limitations.includes(id));
+  const lost = {
+    limitations: lostLimitations,
+    declined: current.declined && !backup.declined,
+    chestContext: current.chestSymptoms && backup.chestSymptoms
+      && SAFETY_CHEST_CONTEXT_RANK[current.chestContext] > SAFETY_CHEST_CONTEXT_RANK[backup.chestContext]
+      ? { from: current.chestContext, to: backup.chestContext } : null,
+    returnAfterPause: current.returnAfterPause && !backup.returnAfterPause,
+  };
+  const gained = { limitations: gainedLimitations, declined: backup.declined && !current.declined };
+  const hasLoss = lost.limitations.length > 0 || lost.declined || lost.chestContext !== null || lost.returnAfterPause;
+  const changed = hasLoss || gained.limitations.length > 0 || gained.declined || current.status !== backup.status;
+  return {
+    current: summarizeSafetyState(current),
+    backup: summarizeSafetyState(backup),
+    lost,
+    gained,
+    hasLoss,
+    changed,
+  };
+}
+
+// Prévisualisation de la restauration (aucune écriture). null s'il n'existe pas de copie locale.
+function getLocalRestorePlan() {
+  const record = getLocalBackup();
+  if (!record) return null;
+  const data = validateImportData(record.snapshot);
+  return {
+    savedAt: record.savedAt,
+    source: record.source,
+    name: data.profile.name,
+    sessions: data.sessions.length,
+    safety: planSafetyRestore(getProfile(), data.profile),
+  };
 }
 
 function buildImportPreview(data) {
@@ -668,12 +913,23 @@ function buildImportPreview(data) {
   if (validated.challenges && (Object.keys(validated.challenges.active || {}).length || (validated.challenges.history || []).length)) {
     otherCategories.push('défis');
   }
+  const plan = planSafetyImport(getProfile(), validated.profile);
   return {
     name: validated.profile.name,
     startDate: validated.profile.startDate,
     sessions: validated.sessions.length,
     otherCategories,
+    suspensionDays: validated.safetySuspension.length, // jours de suspension de sécurité dans la sauvegarde (fusionnés, jamais retirés)
     legacy: data.schemaVersion === undefined,
+    safety: {
+      incomingHasSafety: plan.incomingHasSafety,
+      current: plan.current,
+      incoming: plan.incoming,
+      result: plan.result,
+      added: plan.added,
+      kept: plan.kept,
+      declinedKept: plan.declinedKept,
+    },
   };
 }
 
@@ -697,12 +953,23 @@ function createLocalBackup(source = 'replacement') {
   return record;
 }
 
-function restoreLocalBackup() {
+// Restaure la copie locale. Ne supprime JAMAIS une précaution en silence :
+//  - { keepCurrentPrecautions: true } : restaure tout le reste, mais fusionne les précautions actuelles (même règle que l'import) ;
+//  - { confirmedSafetyLoss: true }    : restauration exacte, après confirmation explicite de la suppression ;
+//  - sans option et sans perte de précaution : comportement historique.
+// L'état actuel est conservé dans la copie locale avant toute écriture : relancer la restauration l'annule.
+function restoreLocalBackup(options = {}) {
   const record = getLocalBackup();
   if (!record) throw new Error('Aucune copie de sécurité disponible');
   const data = validateImportData(record.snapshot);
+  let restored = data;
+  if (options.keepCurrentPrecautions === true) {
+    restored = { ...data, profile: applySafetyImportPlan(data.profile, planSafetyImport(getProfile(), data.profile)) };
+  } else if (planSafetyRestore(getProfile(), data.profile).hasLoss && options.confirmedSafetyLoss !== true) {
+    throw new Error('Cette restauration supprimerait des précautions : une confirmation explicite est nécessaire.');
+  }
   createLocalBackup('restore');
-  return applyImportData(data);
+  return applyImportData(restored);
 }
 
 function parseImportJson(jsonString) {
@@ -729,6 +996,7 @@ function applyImportData(data) {
     STORAGE_KEYS.RECOVERY,
     STORAGE_KEYS.CHALLENGES,
     STORAGE_KEYS.IN_PROGRESS,
+    STORAGE_KEYS.SAFETY_SUSPENSION,
   ];
   const previous = {};
   keys.forEach((key) => {
@@ -756,18 +1024,25 @@ function applyImportData(data) {
     } else {
       localStorage.removeItem(STORAGE_KEYS.CHALLENGES);
     }
-    localStorage.removeItem(STORAGE_KEYS.IN_PROGRESS);
-    return true;
+    // Mémoire de suspension : union avec celle de l'appareil, jamais remplacée ni raccourcie (même pour une restauration exacte).
+    const suspension = mergeSafetySuspension(getSafetySuspensionDays(), data.safetySuspension);
+    if (suspension.length && !writeJSON(STORAGE_KEYS.SAFETY_SUSPENSION, suspension)) throw new Error('Impossible d’enregistrer la mémoire de suspension');
+    localStorage.removeItem(STORAGE_KEYS.IN_PROGRESS); // une séance en pause n'est jamais restaurée : elle serait réévaluée de toute façon
   } catch (e) {
     rollback();
     throw e;
   }
+  syncSafetySuspension(); // si le profil importé interdit l'entraînement, aujourd'hui est mémorisé tout de suite
+  return true;
 }
 
 function importData(jsonString) {
   const data = parseImportJson(jsonString);
+  // Les précautions sont fusionnées avec celles de l'appareil (jamais effacées en silence) avant tout remplacement.
+  const plan = planSafetyImport(getProfile(), data.profile);
+  const merged = { ...data, profile: applySafetyImportPlan(data.profile, plan) };
   createLocalBackup('import');
-  return applyImportData(data);
+  return applyImportData(merged);
 }
 
 // Efface les historiques et données de suivi sans toucher au profil ni aux préférences.
@@ -929,15 +1204,19 @@ function buildFastICS(fast, now = new Date()) {
     `DTSTART;VALUE=DATE:${compact(fast.start)}`,
     `DTEND;VALUE=DATE:${compact(addDaysISO(fast.start, fast.days))}`,
     `SUMMARY:Jeûne communautaire (${fast.days} jour${fast.days > 1 ? 's' : ''})`,
-    'DESCRIPTION:Récupération douce uniquement. Bois régulièrement et arrête-toi en cas de malaise.',
+    // Aucune activité physique n'est suggérée si l'entraînement n'est pas autorisé (ou si la politique est illisible).
+    `DESCRIPTION:${isTrainingAuthorizedNow() ? 'Récupération douce uniquement. ' : ''}Bois régulièrement et arrête-toi en cas de malaise.`,
     'END:VEVENT',
     'END:VCALENDAR',
     '',
   ].join('\r\n');
 }
 
+// Retourne false (sans rien créer) quand l'entraînement n'est pas autorisé : un agenda de séances n'est jamais proposé dans ce cas.
 function downloadICS() {
+  if (typeof evaluateSafetyPolicy !== 'function' || !evaluateSafetyPolicy(getProfile(), { action: 'view' }).canStartTraining) return false;
   downloadBlob(new Blob([buildICS()], { type: 'text/calendar;charset=utf-8' }), 'homefit-coach-agenda.ics');
+  return true;
 }
 
 function getWeekStats() {

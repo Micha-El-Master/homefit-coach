@@ -38,7 +38,8 @@
         <li style="margin-bottom:6px;">⚡ Contractions rapides : <strong>10 répétitions</strong></li>
         <li>⏱️ Durée estimée : <strong id="kegel-duration">…</strong></li>
       </ul>
-      <button class="btn btn-primary" id="start-kegel-btn">Commencer la routine</button>
+      <div id="kegel-policy" style="display:none; margin:0 0 14px;" role="status"></div>
+      <button class="btn btn-primary" id="start-kegel-btn" data-physical-entry="activity">Commencer la routine</button>
     </div>
 
     <div class="card">
@@ -58,6 +59,7 @@
       <p style="font-size:14px; color:var(--text-muted); margin:0 0 8px;" id="kegel-rep-label">Répétition 1/10</p>
       <div class="timer-circle" id="kegel-timer">Contracte</div>
       <p style="font-size:13px; color:var(--text-muted);">Suis le rythme affiché à l'écran</p>
+      <button type="button" class="btn btn-outline safety-btn" id="kegel-safety-btn">🛑 Douleur ou malaise</button>
     </div>
   </div>
 
@@ -74,6 +76,10 @@
 <nav class="bottom-nav" id="bottom-nav" aria-label="Navigation principale"></nav>
 
 <script src="js/storage.js"></script>
+<script src="js/safety.js"></script>
+<script src="js/safety-intensity.js"></script>
+<script src="js/safety-policy.js"></script>
+<script src="js/safety-ui.js"></script>
 <script src="js/timer.js"></script>
 <script src="js/app.js"></script>
 <script>
@@ -115,8 +121,46 @@
   let phaseIdx = 0;
   let repIdx = 0;
 
-  document.getElementById('start-kegel-btn').addEventListener('click', () => {
+  // Le Kegel est une activité PHYSIQUE : la politique de sécurité s'applique comme pour une séance (jamais contournée ici),
+  // recalculée avec le profil actuel à l'affichage, au démarrage et à chaque répétition.
+  const kegelDecision = () => evaluateSafetyPolicy(getProfile(), { action: 'start-activity', activity: 'kegel' });
+  const hardDenial = (d) => d.reasons.some((r) => r.startsWith('denied:') && r !== 'denied:acknowledgement-required');
+  const startBtn = document.getElementById('start-kegel-btn');
+  function renderKegelGate() {
+    const decision = kegelDecision();
+    renderSafetyMessages(document.getElementById('kegel-policy'), decision.messages, { skip: ['acknowledgement-required'] });
+    if (hardDenial(decision)) {
+      const blocked = !decision.canStartTraining;
+      startBtn.disabled = true;
+      startBtn.textContent = blocked ? 'Activité suspendue par précaution' : 'Routine indisponible avec tes précautions';
+      if (!blocked) {
+        const note = document.getElementById('kegel-policy');
+        note.insertAdjacentHTML('beforeend', '<p style="font-size:13px; line-height:1.5; margin:0 0 8px;">🛡️ Cette routine n’est pas proposée avec tes précautions actuelles : son intensité n’est pas classée.</p>');
+        note.style.display = 'block';
+      }
+    }
+  }
+  renderKegelGate();
+
+  // Arrêt si la politique l'interdit en cours de routine (précautions modifiées dans un autre onglet).
+  let kegelHalted = false;
+  function haltKegel() {
+    kegelHalted = true; window.__hfActivityRunning = false;
+    if (activeTimer) activeTimer.cancel();
+    releaseWakeLock();
+    location.reload();
+  }
+
+  startBtn.addEventListener('click', async () => {
+    const decision = kegelDecision();
+    if (hardDenial(decision)) {
+      location.reload(); // précautions modifiées depuis l'affichage : on recalcule, aucune routine n'est lancée
+      return;
+    }
+    if (await applyUpdateBeforeActivity()) return; // mise à jour prête appliquée avant la routine, ou onglet en pause technique
+    if (decision.requiresAcknowledgement && !(await requestSafetyAcknowledgement())) return;
     sessionStart = Date.now();
+    window.__hfActivityRunning = true;
     acquireWakeLock();
     phaseIdx = 0;
     repIdx = 0;
@@ -134,7 +178,39 @@
     }
   });
 
+  // Signal « Douleur ou malaise » : le MÊME dispositif que la séance (fenêtre partagée de safety-ui.js, signaux de safety.js).
+  // Arrêt immédiat de la routine ; aucune séance n'est enregistrée ; aucun détail médical n'est conservé ; aucune reprise après
+  // un arrêt. « Tout va bien » ne reprend qu'après une nouvelle évaluation de la politique. Rien n'est écrit durablement.
+  let kegelPausedMs = null;
+  document.getElementById('kegel-safety-btn').addEventListener('click', () => {
+    if (kegelHalted) return;
+    if (activeTimer && typeof activeTimer.pause === 'function') kegelPausedMs = activeTimer.pause();
+    openSafetySignalDialog({
+      intro: 'Ta routine est en pause. Choisis ce que tu ressens.',
+      stopLabel: 'Arrêter la routine',
+      laterLabel: null,
+      onUrgent: () => {
+        kegelHalted = true; window.__hfActivityRunning = false; // effacement immédiat : la routine ne peut plus ni reprendre ni être enregistrée
+        if (activeTimer) activeTimer.cancel();
+        releaseWakeLock();
+      },
+      onResume: () => {
+        if (hardDenial(kegelDecision())) { haltKegel(); return; } // réévaluation avant toute reprise
+        if (activeTimer && typeof activeTimer.resume === 'function') activeTimer.resume(kegelPausedMs);
+        kegelPausedMs = null;
+      },
+      onStop: () => {
+        kegelHalted = true; window.__hfActivityRunning = false;
+        if (activeTimer) activeTimer.cancel();
+        releaseWakeLock();
+        location.href = 'dashboard.html';
+      },
+    });
+  });
+
   function runRep() {
+    if (kegelHalted) return;
+    if (hardDenial(kegelDecision())) { haltKegel(); return; }
     if (phaseIdx >= PHASES.length) {
       finishKegel();
       return;
@@ -176,7 +252,16 @@
     activeTimer.start();
   }
 
+  document.addEventListener('hf:tab-paused', () => {
+    kegelHalted = true; window.__hfActivityRunning = false;
+    window.__hfActivityRunning = false;
+    if (activeTimer) activeTimer.cancel();
+    releaseWakeLock();
+  });
+
   function finishKegel() {
+    window.__hfActivityRunning = false;
+    if (kegelHalted) return;
     releaseWakeLock();
     const duration = Math.round((Date.now() - sessionStart) / 1000);
     addKegelLog({ date: todayISO(), duration });

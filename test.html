@@ -57,10 +57,10 @@
         <li>20 secondes de gainage maximum</li>
       </ul>
     </div>
-    <button type="button" class="btn btn-primary" id="lt-start">Commencer le test</button>
+    <button type="button" class="btn btn-primary" id="lt-start" data-physical-entry="activity">Commencer le test</button>
     <a href="#" class="lt-skip" id="lt-intro-skip">Passer le test et garder mon niveau actuel</a>
   </section>
-  <section id="view-test" aria-live="polite">
+  <section id="view-test" aria-live="polite" data-physical-entry="activity">
     <p class="lt-eyebrow" id="lt-eyebrow"></p>
     <div class="lt-steps" id="lt-steps" aria-hidden="true"></div>
     <h1 style="margin:0 0 8px;" id="lt-title"></h1>
@@ -136,6 +136,9 @@
 
 <script src="js/storage.js"></script>
 <script src="js/safety.js"></script>
+<script src="js/safety-intensity.js"></script>
+<script src="js/safety-policy.js"></script>
+<script src="js/safety-ui.js"></script>
 <script src="js/exercises.js"></script>
 <script src="js/workouts.js"></script>
 <script src="js/app.js"></script>
@@ -202,7 +205,17 @@
     setValue(results[s.test.id] ?? 0);
   }
 
+  // Le test de niveau est un effort physique : la politique est réévaluée à chaque étape. Si elle l'interdit en cours de test
+  // (précautions modifiées dans un autre onglet), le test s'arrête, rien n'est enregistré, et la page revient à l'introduction.
+  function trainingStillAllowed() {
+    if (evaluateSafetyPolicy(getProfile(), { action: 'start-training' }).canStartTraining) return true;
+    stopTimer();
+    location.reload();
+    return false;
+  }
+
   $('lt-timer-btn').addEventListener('click', () => {
+    if (!trainingStillAllowed()) return;
     const s = STEPS[step];
     if (timerId) {
       stopTimer();
@@ -257,6 +270,7 @@
   });
 
   $('lt-next').addEventListener('click', () => {
+    if (!trainingStillAllowed()) return;
     results[STEPS[step].test.id] = value;
     if (selectedFeeling) results.effort = selectedFeeling === 'difficile' ? 'difficile' : selectedFeeling;
     results.completedTests = results.completedTests || [];
@@ -271,6 +285,7 @@
 
   $('lt-skip').addEventListener('click', (e) => {
     e.preventDefault();
+    if (!trainingStillAllowed()) return;
     results.skipped = (results.skipped || []);
     results.skipped.push(STEPS[step].test.id);
     if (step < STEPS.length - 1) {
@@ -283,7 +298,15 @@
 
   let computed = null;
 
+  // Pause technique de l'onglet : le test s'arrête, rien n'est enregistré.
+  document.addEventListener('hf:tab-paused', () => {
+    window.__hfActivityRunning = false;
+    stopTimer();
+    $('view-test').hidden = true;
+  });
+
   function showResult() {
+    window.__hfActivityRunning = false;
     stopTimer();
     results.interrupted = interrupted || results.interrupted === true;
     if (selectedFeeling === 'difficile') results.effort = 'difficile';
@@ -338,7 +361,16 @@
     renderStep();
   });
 
-  $('lt-start').addEventListener('click', () => {
+  $('lt-start').addEventListener('click', async () => {
+    // Le test de niveau est un effort : mêmes garde-fous qu'une séance, réévalués au clic avec le profil actuel.
+    const gate = evaluateSafetyPolicy(getProfile(), { action: 'start-training' });
+    if (!gate.canStartTraining) {
+      location.reload();
+      return;
+    }
+    if (await applyUpdateBeforeActivity()) return; // mise à jour prête appliquée avant le test, ou onglet en pause technique
+    if (gate.requiresAcknowledgement && !(await requestSafetyAcknowledgement())) return;
+    window.__hfActivityRunning = true;
     $('view-intro').hidden = true;
     $('view-test').hidden = false;
     renderStep();
@@ -355,7 +387,8 @@
     }
   }
   const testSafety = normalizeSafetyProfile(profileForSafety);
-  if (testSafety.limitations.includes('chest_symptoms') || testSafety.limitations.includes('professional_advice')) {
+  if (!evaluateSafetyPolicy(profileForSafety, { action: 'start-training' }).canStartTraining
+      || testSafety.limitations.includes('chest_symptoms') || testSafety.limitations.includes('professional_advice')) {
     $('lt-start').disabled = true;
     $('lt-start').textContent = 'Test suspendu par précaution';
   }
