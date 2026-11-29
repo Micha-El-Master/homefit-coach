@@ -207,6 +207,13 @@ function tagDocument(html, manifest) {
   return html.replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"?#:]+)(")/g, (match, open, url, close) => (urls.has(url) ? `${open}${url}?g=${manifest.generation}${close}` : match));
 }
 
+// Réparation : reconstruit en arrière-plan la génération de ce worker quand son cache a disparu (une seule tentative à la fois).
+let repairing = null;
+function repairGeneration() {
+  if (!repairing) repairing = prepareGeneration().catch(() => null).finally(() => { repairing = null; });
+  return repairing;
+}
+
 async function respondFromGeneration(request) {
   const relative = relativeOf(request.url);
   const isNavigation = request.mode === 'navigate';
@@ -216,8 +223,15 @@ async function respondFromGeneration(request) {
 
   const manifest = await readStoredManifest(generation);
   if (!manifest) {
-    // Génération absente ou incomplète : jamais de ressource d'une autre génération. Réseau pour les pages, erreur pour le code.
-    return isNavigation ? fetch(request) : /\.(js|css|html)$/.test(relative) ? Response.error() : fetch(request);
+    // Génération absente ou incomplète (cache évincé par le navigateur, par exemple).
+    // - Page, ou sous-ressource SANS étiquette `?g=` : la page est venue du réseau (non étiquetée), donc ses ressources viennent aussi du
+    //   réseau (même déploiement) : le site reste entièrement fonctionnel, jamais une page sans style ni sans code.
+    // - Sous-ressource ÉTIQUETÉE d'une génération absente : la page a été servie par cette génération qui a disparu ; on refuse plutôt
+    //   que de mélanger avec le code d'un autre déploiement.
+    if (isNavigation || !requested) {
+      return fetch(request);
+    }
+    return /\.(js|css|html)$/.test(relative) ? Response.error() : fetch(request);
   }
   const listed = manifest.resources.some((r) => r.url === relative);
   if (!listed) {
@@ -256,7 +270,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   event.respondWith(respondFromGeneration(request));
-  if (request.mode === 'navigate') event.waitUntil(cleanup());
+  if (request.mode === 'navigate') {
+    event.waitUntil((async () => {
+      if (!(await readStoredManifest(SW_GENERATION))) await repairGeneration(); // cache évincé : reconstruit pour les prochains chargements
+      await cleanup();
+    })());
+  }
 });
 
 self.addEventListener('message', (event) => {
