@@ -153,6 +153,28 @@
     <p style="font-size:12px; color:var(--text-muted); margin:8px 0 0;" id="reminder-note">Fonctionne uniquement lorsque l'application est ouverte dans le navigateur (pas de notifications en arrière-plan sans serveur).</p>
   </div>
 
+  <div class="card" id="analytics-card">
+    <h2 id="statistiques">Statistiques d'utilisation (facultatif)</h2>
+    <p style="font-size:13px; margin:0 0 10px; line-height:1.6;">Tu peux aider à améliorer l'application en partageant des statistiques anonymes (ouverture, erreurs techniques, vitesse). <strong>Refusé par défaut.</strong> Jamais envoyés : tes réponses du matin, ton score, tes douleurs ou limitations, Kegel, jeûne, test de niveau, ton nom ou ta position. L'application fonctionne exactement pareil sans.</p>
+    <fieldset style="border:0; padding:0; margin:0 0 10px;">
+      <legend class="row-label" style="padding:0;">Ton âge</legend>
+      <label style="display:block; padding:6px 0;"><input type="radio" name="analytics-age" value="adult" id="analytics-age-adult" /> J'ai 18 ans ou plus</label>
+      <label style="display:block; padding:6px 0;"><input type="radio" name="analytics-age" value="minor" id="analytics-age-minor" /> J'ai moins de 18 ans</label>
+      <label style="display:block; padding:6px 0;"><input type="radio" name="analytics-age" value="unknown" id="analytics-age-unknown" /> Je préfère ne pas répondre</label>
+    </fieldset>
+    <div class="settings-row">
+      <div>
+        <div class="row-label" id="analytics-label">Partager des statistiques anonymes</div>
+        <div class="row-desc" id="analytics-desc"></div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="analytics-switch" aria-labelledby="analytics-label" />
+        <span class="slider"></span>
+      </label>
+    </div>
+    <p style="font-size:12px; color:var(--text-muted); margin:8px 0 0;">Un identifiant aléatoire est créé uniquement si tu acceptes, et supprimé si tu retires ton accord. Il n'est jamais inclus dans tes sauvegardes.</p>
+  </div>
+
   <div class="card">
     <h2 id="donnees">Mes données</h2>
     <p id="data-status" style="font-size:13px; margin:0 0 12px; line-height:1.6;"></p>
@@ -210,6 +232,7 @@
 <script src="js/safety-policy.js"></script>
 <script src="js/exercises.js"></script>
 <script src="js/timer.js"></script>
+<script src="js/analytics.js"></script>
 <script src="js/app.js"></script>
 <script>
   const profile = getProfile();
@@ -655,6 +678,31 @@
     };
     reader.readAsText(file);
   });
+
+  // --- Statistiques d'utilisation (facultatif) ---
+  (function initAnalyticsSettings() {
+    const sw = document.getElementById('analytics-switch');
+    const desc = document.getElementById('analytics-desc');
+    const radios = Array.from(document.querySelectorAll('input[name="analytics-age"]'));
+    function refresh() {
+      const state = typeof analyticsGetState === 'function' ? analyticsGetState() : { age: null, consent: false };
+      radios.forEach((r) => { r.checked = r.value === state.age; });
+      const endpoint = typeof analyticsEndpoint === 'function' ? analyticsEndpoint() : '';
+      const available = !!endpoint && state.age === 'adult';
+      sw.disabled = !available;
+      sw.checked = available && state.consent === true;
+      if (!endpoint) desc.textContent = 'Pas disponible pour le moment.';
+      else if (state.age === 'minor') desc.textContent = 'Non proposé aux moins de 18 ans.';
+      else if (state.age !== 'adult') desc.textContent = 'Réponds à la question d\'âge pour pouvoir choisir.';
+      else desc.textContent = state.consent ? 'Activé. Tu peux le retirer à tout moment.' : 'Désactivé.';
+    }
+    radios.forEach((r) => r.addEventListener('change', () => { analyticsSetAge(r.value); refresh(); }));
+    sw.addEventListener('change', () => {
+      if (sw.checked) analyticsGrant(); else analyticsWithdraw();
+      refresh();
+    });
+    refresh();
+  })();
 </script>
 </body>
 </html>

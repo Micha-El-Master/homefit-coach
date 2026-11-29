@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Historique Readiness — HomeFit Coach</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="theme-color" content="#d4361a" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="app-shell" role="main">
+  <div class="topbar">
+    <a href="dashboard.html" class="back-link" style="margin:0;">← Accueil</a>
+    <div class="topbar-actions">
+      <button class="icon-btn" aria-label="Changer le thème" data-theme-toggle title="Changer le thème">🌓</button>
+    </div>
+  </div>
+  <h1 style="margin-top:0;">📈 Mon historique Readiness</h1>
+  <p class="readiness-note" style="margin:-6px 0 14px;">Tes check-ins complets, conservés <strong>uniquement sur cet appareil</strong> (90 jours au plus). Ce sont des repères de produit : pas une mesure médicale, aucun diagnostic.</p>
+
+  <div class="card" id="history-empty" hidden>
+    <h2>Pas encore d’historique</h2>
+    <p class="readiness-note" style="margin:0 0 12px;">Chaque check-in complet (les quatre questions) est ajouté ici. Ne pas en faire n’a aucune conséquence.</p>
+    <a href="checkin.html" id="history-checkin-link" class="btn btn-primary">Faire mon check-in</a>
+  </div>
+
+  <div id="history-main" hidden>
+    <div class="card" id="history-summary" aria-live="polite">
+      <h2>Vue d’ensemble</h2>
+      <div class="stat-grid" style="margin:0 0 10px;">
+        <div class="stat-tile"><div class="value" id="hs-count">0</div><div class="label">Check-ins</div></div>
+        <div class="stat-tile"><div class="value" id="hs-average">0</div><div class="label">Score moyen</div></div>
+      </div>
+      <p id="hs-range" class="readiness-note" style="margin:0 0 6px;"></p>
+      <p id="hs-trend" style="font-size:14px; font-weight:600; margin:0;"></p>
+    </div>
+
+    <div class="card">
+      <h2>Évolution du score</h2>
+      <svg id="history-chart" class="history-chart" viewBox="0 0 320 160" role="img" aria-labelledby="history-chart-title"></svg>
+      <p id="history-chart-title" class="readiness-note" style="margin:8px 0 0;"></p>
+    </div>
+
+    <div class="card" id="history-indicators-card">
+      <h2>Tes quatre indicateurs</h2>
+      <ul class="hrs-factors" id="history-indicators"></ul>
+      <p id="hs-weakest" class="readiness-note" style="margin:0;"></p>
+    </div>
+
+    <div class="card" id="history-link-card" hidden>
+      <h2>Et tes séances ?</h2>
+      <p id="hs-link" style="font-size:14px; line-height:1.5; margin:0 0 8px;"></p>
+      <p class="readiness-note" style="margin:0;">Simple comparaison de moyennes : elle ne dit pas que l’un cause l’autre.</p>
+    </div>
+
+    <div class="card">
+      <h2>Mes check-ins</h2>
+      <ul class="history-list" id="history-list"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Mes données</h2>
+      <p class="readiness-note" style="margin:0 0 10px;">Cet historique reste sur ton appareil. Tu peux l’effacer à tout moment ; le check-in d’aujourd’hui reste modifiable depuis la page de check-in.</p>
+      <button type="button" class="btn btn-outline" id="history-clear">Effacer mon historique Readiness</button>
+      <p id="history-clear-status" class="readiness-note" role="status" style="margin:10px 0 0;"></p>
+    </div>
+  </div>
+</div>
+
+<nav class="bottom-nav" id="bottom-nav" aria-label="Navigation principale"></nav>
+
+<script src="js/storage.js"></script>
+<script src="js/safety.js"></script>
+<script src="js/safety-intensity.js"></script>
+<script src="js/safety-policy.js"></script>
+<script src="js/readiness.js"></script>
+<script src="js/analytics.js"></script>
+<script src="js/app.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const TREND_TEXT = { up: 'en hausse', down: 'en baisse', stable: 'stable' };
+  const LEVEL_LABEL = Object.fromEntries(READINESS_LEVELS.map((l) => [l.id, l.label]));
+  const SVG = 'http://www.w3.org/2000/svg';
+
+  render();
+
+  function render() {
+    const history = getReadinessHistory();
+    const summary = summarizeReadinessHistory(history, getSessionLog().map((s) => s.date));
+    // Le check-in est proposé seulement si la politique de sécurité autorise l'entraînement (sinon aucune séance à adapter).
+    $('history-checkin-link').hidden = !isTrainingAuthorizedNow();
+    $('history-empty').hidden = summary.count > 0;
+    $('history-main').hidden = summary.count === 0;
+    if (!summary.count) return;
+
+    $('hs-count').textContent = String(summary.count);
+    $('hs-average').textContent = String(summary.average);
+    $('hs-range').textContent = `Meilleur score : ${summary.best} · le plus bas : ${summary.worst}`;
+    const t = summary.trend;
+    $('hs-trend').textContent = t.status === 'insufficient'
+      ? 'Pas encore assez de check-ins pour dégager une tendance (il en faut au moins 3 sur les 7 derniers et 3 sur les 7 précédents).'
+      : `Tendance : ${TREND_TEXT[t.status]} (${t.delta > 0 ? '+' : ''}${t.delta} point${Math.abs(t.delta) > 1 ? 's' : ''} : moyenne ${t.recentAverage} sur les 7 derniers check-ins contre ${t.previousAverage} sur les 7 précédents).`;
+
+    drawChart(summary.entries.slice(-30));
+
+    const list = $('history-indicators');
+    list.textContent = '';
+    READINESS_INDICATORS.forEach((id) => {
+      const q = READINESS_QUESTIONS[id];
+      const ind = summary.indicators[id];
+      const li = document.createElement('li');
+      const text = document.createElement('span');
+      text.textContent = `${q.icon} ${q.title} : ${ind.average.toFixed(1).replace('.', ',')}/5 en moyenne`;
+      const bar = document.createElement('span');
+      bar.className = 'hrs-bar';
+      const fill = document.createElement('span');
+      fill.style.width = `${Math.round(ind.favorable * 100)}%`;
+      bar.appendChild(fill);
+      li.append(text, bar);
+      list.appendChild(li);
+    });
+    $('hs-weakest').textContent = summary.indicators.weakest
+      ? `Sur tes ${summary.indicators.windowSize} derniers check-ins, c’est ${READINESS_QUESTIONS[summary.indicators.weakest].factor.weigh} qui pèse le plus sur ton score.`
+      : `Moyennes calculées sur tes ${summary.indicators.windowSize} derniers check-ins : aucun indicateur ne ressort nettement.`;
+
+    const link = summary.sessionLink;
+    $('history-link-card').hidden = !link;
+    if (link) $('hs-link').textContent = `Les jours où tu as fait une séance (${link.withSession.days} jours), ton score moyen était de ${link.withSession.average} ; les autres jours (${link.withoutSession.days} jours), de ${link.withoutSession.average}.`;
+
+    const sessions = new Set(getSessionLog().map((s) => s.date));
+    const rows = $('history-list');
+    rows.textContent = '';
+    summary.entries.slice().reverse().slice(0, 30).forEach((e) => {
+      const li = document.createElement('li');
+      li.dataset.date = e.date;
+      const when = document.createElement('span');
+      when.className = 'history-date';
+      when.textContent = formatDateFr(e.date, false);
+      const score = document.createElement('strong');
+      score.className = 'history-score';
+      score.textContent = `${e.score}/100`;
+      const level = document.createElement('span');
+      level.className = 'history-level';
+      level.textContent = LEVEL_LABEL[e.level];
+      const sess = document.createElement('span');
+      sess.className = 'history-session';
+      sess.textContent = sessions.has(e.date) ? '✅ séance' : '';
+      li.append(when, score, level, sess);
+      rows.appendChild(li);
+    });
+  }
+
+  // Courbe SVG des scores (30 derniers check-ins), avec les seuils 40 / 60 / 80 ; alternative textuelle ci-dessous.
+  function drawChart(entries) {
+    const svg = $('history-chart');
+    svg.textContent = '';
+    const W = 320, H = 160, L = 28, R = 8, T = 8, B = 20;
+    const x = (i) => (entries.length === 1 ? (L + W - R) / 2 : L + (i * (W - L - R)) / (entries.length - 1));
+    const y = (score) => T + ((100 - score) * (H - T - B)) / 100;
+    const node = (name, attrs) => { const n = document.createElementNS(SVG, name); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, String(v))); return n; };
+    [0, 40, 60, 80, 100].forEach((v) => {
+      svg.appendChild(node('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'chart-grid' }));
+      const label = node('text', { x: L - 4, y: y(v) + 3, class: 'chart-label', 'text-anchor': 'end' });
+      label.textContent = String(v);
+      svg.appendChild(label);
+    });
+    svg.appendChild(node('polyline', { class: 'chart-line', points: entries.map((e, i) => `${x(i).toFixed(1)},${y(e.score).toFixed(1)}`).join(' ') }));
+    entries.forEach((e, i) => svg.appendChild(node('circle', { class: 'chart-dot', cx: x(i).toFixed(1), cy: y(e.score).toFixed(1), r: 3 })));
+    $('history-chart-title').textContent = `Courbe de tes ${entries.length} derniers check-ins : du ${formatDateFr(entries[0].date, false)} (${entries[0].score}) au ${formatDateFr(entries[entries.length - 1].date, false)} (${entries[entries.length - 1].score}).`;
+  }
+
+  $('history-clear').addEventListener('click', () => {
+    if (!confirm('Effacer tout l’historique Readiness de cet appareil ? Cette action est définitive.')) return;
+    clearReadinessHistory();
+    render();
+    $('history-clear-status').textContent = 'Historique effacé de cet appareil.';
+  });
+</script>
+</body>
+</html>

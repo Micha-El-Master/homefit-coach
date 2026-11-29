@@ -14,7 +14,7 @@
 //   - nettoyage : une ancienne génération n'est supprimée que lorsqu'aucun client vivant n'y est épinglé et qu'aucune mise à jour n'est
 //     en cours de préparation ou en attente.
 // Constantes ci-dessous réécrites par `node tools/sw-manifest.js --write` (contrôlées par la CI).
-const SW_GENERATION = 'g-b71dd4d6b8c0c0da';
+const SW_GENERATION = 'g-a81cce1ef53b7678';
 const SW_SAFETY_POLICY_VERSION = 1;
 
 const MANIFEST_PATH = 'precache-manifest.json';

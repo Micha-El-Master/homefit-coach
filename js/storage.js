@@ -17,6 +17,8 @@ const STORAGE_KEYS = {
   RECOVERY: 'hfc_recovery',
   CHALLENGES: 'hfc_challenges',
   SAFETY_SUSPENSION: 'hfc_safety_suspension',
+  READINESS: 'hfc_readiness',
+  READINESS_HISTORY: 'hfc_readiness_history',
 };
 
 function readJSON(key, fallback) {
@@ -34,8 +36,11 @@ function writeJSON(key, value) {
   try {
     const serialized = JSON.stringify(value);
     localStorage.setItem(key, serialized);
-    return localStorage.getItem(key) === serialized;
+    if (localStorage.getItem(key) === serialized) return true;
+    if (typeof analyticsStorageFail === 'function') analyticsStorageFail();
+    return false;
   } catch (e) {
+    if (typeof analyticsStorageFail === 'function') analyticsStorageFail();
     return false;
   }
 }
@@ -567,6 +572,147 @@ function getStreak() {
   return streak;
 }
 
+// ───────────── Check-in matinal (HomeFit Readiness) ─────────────
+// Une seule journée est conservée : { date, answers:{ sleep, energy, soreness, stress }, skipped }. Réponses = entiers 1..5, jamais d'autre donnée
+// (ni symptôme, ni information médicale, ni historique). Une réponse manquante reste manquante ; « passer » n'enregistre rien d'autre qu'un drapeau.
+const READINESS_STORAGE_KEYS = ['sleep', 'energy', 'soreness', 'stress'];
+
+// Entrée valide ou null. Strict : toute autre forme est refusée (jamais corrigée, jamais devinée).
+function sanitizeReadinessEntry(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (typeof raw.date !== 'string' || !isIsoDate(raw.date)) return null;
+  if (raw.skipped !== undefined && typeof raw.skipped !== 'boolean') return null;
+  const source = raw.answers;
+  if (source === null || typeof source !== 'object' || Array.isArray(source)) return null;
+  const answers = {};
+  for (const key of Object.keys(source)) {
+    if (!READINESS_STORAGE_KEYS.includes(key)) return null;
+    if (!Number.isInteger(source[key]) || source[key] < 1 || source[key] > 5) return null;
+    answers[key] = source[key];
+  }
+  return { date: raw.date, answers, skipped: raw.skipped === true };
+}
+
+// Check-in du jour (ou null). Un check-in d'un autre jour n'est pas conservé : il est supprimé à la lecture.
+function getReadinessToday(todayIso = todayISO()) {
+  const raw = readJSON(STORAGE_KEYS.READINESS, null);
+  if (raw === null) return null;
+  const entry = sanitizeReadinessEntry(raw);
+  if (!entry || entry.date !== todayIso) {
+    try { localStorage.removeItem(STORAGE_KEYS.READINESS); } catch (e) { /* stockage indisponible */ }
+    return null;
+  }
+  return entry;
+}
+
+// Enregistre (ou modifie) UNE réponse du jour ; les autres réponses sont conservées, les manquantes restent manquantes.
+function saveReadinessAnswer(id, value, todayIso = todayISO()) {
+  if (!READINESS_STORAGE_KEYS.includes(id) || !Number.isInteger(value) || value < 1 || value > 5) return null;
+  const entry = getReadinessToday(todayIso) || { date: todayIso, answers: {}, skipped: false };
+  const next = { date: todayIso, answers: { ...entry.answers, [id]: value }, skipped: false };
+  if (!writeJSON(STORAGE_KEYS.READINESS, next)) return null;
+  if (READINESS_STORAGE_KEYS.every((k) => next.answers[k] !== undefined)) recordReadinessHistory(next); // check-in complet : le jour entre dans l'historique
+  return next;
+}
+
+// « Passer » : aucun score, aucune pénalité. Les réponses déjà données (le cas échéant) sont conservées telles quelles.
+function skipReadinessToday(todayIso = todayISO()) {
+  const entry = getReadinessToday(todayIso) || { date: todayIso, answers: {}, skipped: false };
+  const next = { ...entry, skipped: true };
+  return writeJSON(STORAGE_KEYS.READINESS, next) ? next : null;
+}
+
+function resetReadinessToday(todayIso = todayISO()) {
+  try { localStorage.removeItem(STORAGE_KEYS.READINESS); } catch (e) { return false; }
+  removeReadinessHistoryDay(todayIso); // « Recommencer » : le jour n'est plus un check-in complet
+  return true;
+}
+
+// ───────────── Historique Readiness (local, jamais médical) ─────────────
+// Une entrée par jour, UNIQUEMENT pour les check-ins complets : { date, answers:{ sleep, energy, soreness, stress } } (entiers 1 à 5). Le score est
+// recalculé à l'affichage (jamais stocké). Aucune autre donnée, aucun diagnostic, aucun envoi. Au plus 90 jours (les plus récents).
+const READINESS_HISTORY_MAX_DAYS = 90;
+
+function sanitizeReadinessHistoryEntry(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (typeof raw.date !== 'string' || !isIsoDate(raw.date)) return null;
+  const keys = raw.answers && typeof raw.answers === 'object' && !Array.isArray(raw.answers) ? Object.keys(raw.answers) : null;
+  if (!keys || keys.length !== READINESS_STORAGE_KEYS.length) return null;
+  const answers = {};
+  for (const key of READINESS_STORAGE_KEYS) {
+    const v = Object.prototype.hasOwnProperty.call(raw.answers, key) ? raw.answers[key] : undefined;
+    if (!Number.isInteger(v) || v < 1 || v > 5) return null;
+    answers[key] = v;
+  }
+  return { date: raw.date, answers };
+}
+
+// Liste valide (triée, sans doublon de date, ≤ 90) ou null si une seule entrée est invalide (jamais corrigée ni devinée).
+function sanitizeReadinessHistory(raw) {
+  if (!Array.isArray(raw) || raw.length > READINESS_HISTORY_MAX_DAYS) return null;
+  const seen = new Set();
+  const list = [];
+  for (const item of raw) {
+    const entry = sanitizeReadinessHistoryEntry(item);
+    if (!entry || seen.has(entry.date)) return null;
+    seen.add(entry.date);
+    list.push(entry);
+  }
+  return list.sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
+function readStoredReadinessHistory() {
+  return sanitizeReadinessHistory(readJSON(STORAGE_KEYS.READINESS_HISTORY, [])) || [];
+}
+
+// Historique affiché : jours enregistrés + check-in complet du jour (même s'il date d'avant l'historique).
+function getReadinessHistory(todayIso = todayISO()) {
+  const list = readStoredReadinessHistory().filter((e) => e.date !== todayIso);
+  const today = getReadinessToday(todayIso);
+  if (today && READINESS_STORAGE_KEYS.every((k) => today.answers[k] !== undefined)) list.push({ date: todayIso, answers: { ...today.answers } });
+  return list.sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-READINESS_HISTORY_MAX_DAYS);
+}
+
+function writeReadinessHistory(list) {
+  const trimmed = list.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-READINESS_HISTORY_MAX_DAYS);
+  return writeJSON(STORAGE_KEYS.READINESS_HISTORY, trimmed);
+}
+
+// Enregistre (ou remplace) le jour dans l'historique si le check-in est COMPLET ; sinon rien (aucune réponse manquante n'est inventée).
+function recordReadinessHistory(entry) {
+  const clean = entry ? sanitizeReadinessHistoryEntry({ date: entry.date, answers: entry.answers }) : null;
+  if (!clean) return false;
+  return writeReadinessHistory([...readStoredReadinessHistory().filter((e) => e.date !== clean.date), clean]);
+}
+
+function removeReadinessHistoryDay(date) {
+  const list = readStoredReadinessHistory();
+  const next = list.filter((e) => e.date !== date);
+  if (next.length === list.length) return true;
+  return next.length ? writeReadinessHistory(next) : clearReadinessHistory(); // plus aucun jour : la clé disparaît
+}
+
+function clearReadinessHistory() {
+  try { localStorage.removeItem(STORAGE_KEYS.READINESS_HISTORY); } catch (e) { return false; }
+  return true;
+}
+
+// Fusion à l'import / à la restauration : UNION des jours ; à date égale, l'entrée de l'appareil est conservée ; au plus 90 jours (les plus récents).
+function mergeReadinessHistories(current, incoming) {
+  const byDate = new Map();
+  (Array.isArray(incoming) ? incoming : []).forEach((e) => byDate.set(e.date, e));
+  (Array.isArray(current) ? current : []).forEach((e) => byDate.set(e.date, e)); // l'appareil l'emporte
+  return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-READINESS_HISTORY_MAX_DAYS);
+}
+
+// Fusion à l'import / à la restauration : la journée la plus récente l'emporte ; à date égale, le check-in de l'appareil est conservé
+// (une sauvegarde ne remplace jamais une modification locale du jour).
+function mergeReadinessEntries(current, incoming) {
+  if (!incoming) return current;
+  if (!current) return incoming;
+  return incoming.date > current.date ? incoming : current;
+}
+
 function collectExportData() {
   return {
     app: 'HomeFit Coach',
@@ -583,6 +729,10 @@ function collectExportData() {
     challenges: getChallengeData(),
     // Mémoire de suspension de sécurité : dates seules (aucun motif, aucun symptôme).
     safetySuspension: getSafetySuspensionDays(),
+    // Check-in matinal du jour (null s'il n'y en a pas) : réponses 1 à 5 uniquement.
+    readiness: sanitizeReadinessEntry(readJSON(STORAGE_KEYS.READINESS, null)),
+    // Historique des check-ins complets (au plus 90 jours) : réponses 1 à 5 uniquement.
+    readinessHistory: getReadinessHistory(),
   };
 }
 
@@ -660,6 +810,8 @@ function migrateImportData(data) {
   if (migrated.shopping === undefined) migrated.shopping = [];
   if (migrated.recovery === undefined) migrated.recovery = [];
   if (migrated.safetySuspension === undefined) migrated.safetySuspension = []; // anciennes sauvegardes : compatibles
+  if (migrated.readiness === undefined) migrated.readiness = null; // anciennes sauvegardes : pas de check-in
+  if (migrated.readinessHistory === undefined) migrated.readinessHistory = []; // idem : pas d'historique
   return migrated;
 }
 
@@ -770,6 +922,16 @@ function validateImportData(data) {
     throw new Error('Mémoire de suspension invalide');
   }
   migrated.safetySuspension = normalizeSuspensionDays(suspension);
+  // Check-in matinal : null ou une entrée STRICTEMENT valide (réponses 1 à 5, date ISO plausible) ; sinon la sauvegarde est refusée.
+  if (migrated.readiness !== null) {
+    const entry = sanitizeReadinessEntry(migrated.readiness);
+    if (!entry || entry.date > latestAllowed) throw new Error('Check-in matinal invalide');
+    migrated.readiness = entry;
+  }
+  // Historique Readiness : liste STRICTEMENT valide (sinon refus avant toute écriture) ; aucune date au-delà de demain.
+  const history = sanitizeReadinessHistory(migrated.readinessHistory);
+  if (!history || history.some((e) => e.date > latestAllowed)) throw new Error('Historique Readiness invalide');
+  migrated.readinessHistory = history;
   return migrated;
 }
 
@@ -909,6 +1071,8 @@ function buildImportPreview(data) {
   if (validated.kegel.length) otherCategories.push(`${validated.kegel.length} séance${validated.kegel.length > 1 ? 's' : ''} Kegel`);
   if (Object.keys(validated.water).length) otherCategories.push('hydratation');
   if (validated.shopping.length) otherCategories.push('liste de courses');
+  if (validated.readiness) otherCategories.push('check-in du jour');
+  if (validated.readinessHistory.length) otherCategories.push('historique Readiness');
   if (validated.recovery.length) otherCategories.push('récupération');
   if (validated.challenges && (Object.keys(validated.challenges.active || {}).length || (validated.challenges.history || []).length)) {
     otherCategories.push('défis');
@@ -997,6 +1161,8 @@ function applyImportData(data) {
     STORAGE_KEYS.CHALLENGES,
     STORAGE_KEYS.IN_PROGRESS,
     STORAGE_KEYS.SAFETY_SUSPENSION,
+    STORAGE_KEYS.READINESS,
+    STORAGE_KEYS.READINESS_HISTORY,
   ];
   const previous = {};
   keys.forEach((key) => {
@@ -1027,6 +1193,12 @@ function applyImportData(data) {
     // Mémoire de suspension : union avec celle de l'appareil, jamais remplacée ni raccourcie (même pour une restauration exacte).
     const suspension = mergeSafetySuspension(getSafetySuspensionDays(), data.safetySuspension);
     if (suspension.length && !writeJSON(STORAGE_KEYS.SAFETY_SUSPENSION, suspension)) throw new Error('Impossible d’enregistrer la mémoire de suspension');
+    // Check-in matinal : la journée la plus récente l'emporte ; à date égale, celui de l'appareil est conservé.
+    const readiness = mergeReadinessEntries(sanitizeReadinessEntry(readJSON(STORAGE_KEYS.READINESS, null)), data.readiness ? sanitizeReadinessEntry(data.readiness) : null);
+    if (readiness && !writeJSON(STORAGE_KEYS.READINESS, readiness)) throw new Error('Impossible d’enregistrer le check-in matinal');
+    // Historique Readiness : union des jours (l'appareil l'emporte à date égale), 90 jours au plus.
+    const mergedHistory = mergeReadinessHistories(readStoredReadinessHistory(), data.readinessHistory);
+    if (mergedHistory.length && !writeReadinessHistory(mergedHistory)) throw new Error('Impossible d’enregistrer l’historique Readiness');
     localStorage.removeItem(STORAGE_KEYS.IN_PROGRESS); // une séance en pause n'est jamais restaurée : elle serait réévaluée de toute façon
   } catch (e) {
     rollback();
@@ -1056,6 +1228,8 @@ function resetProgression() {
     STORAGE_KEYS.IN_PROGRESS,
     STORAGE_KEYS.RECOVERY,
     STORAGE_KEYS.CHALLENGES,
+    STORAGE_KEYS.READINESS,
+    STORAGE_KEYS.READINESS_HISTORY,
   ];
   const previous = {};
   keys.forEach((key) => {

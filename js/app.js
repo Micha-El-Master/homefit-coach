@@ -365,5 +365,6 @@ document.addEventListener('DOMContentLoaded', () => {
   registerServiceWorker();
   syncSafetySuspension();
   checkDailyReminder();
+  if (typeof analyticsInit === 'function') analyticsInit();
   if (hasProfile()) ensurePersistentStorage();
 });

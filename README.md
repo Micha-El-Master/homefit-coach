@@ -69,3 +69,11 @@ La matrice couvre les largeurs suivantes :
 
 Après toute modification d'une page, d'un script, d'un style, d'une icône ou d'une image : `npm run sw:write` (régénère `precache-manifest.json` et les constantes de `sw.js`), puis `npm test` et `npm run test:browser`.
 La CI vérifie la cohérence (`npm run sw:check`) et bloque la production tant que des validations médicales sont en attente (`npm run release:gate:production`). Détails : `docs/service-worker-generations.md`.
+
+## Readiness (check-in matinal)
+
+Check-in facultatif de quatre indicateurs (sommeil, énergie, courbatures, stress) → score HRS 0 à 100 → séance du jour adaptée via les mécanismes existants, toujours sous la priorité de la politique de sécurité. Détails et statut provisoire des pondérations : `docs/readiness.md`.
+
+## Statistiques d'utilisation (facultatif)
+
+Client Analytics minimal, **refusé par défaut**, réservé aux adultes, sans collecteur tant qu'il n'existe pas (indisponible). Détails et contrat du futur collecteur privé : [docs/analytics.md](docs/analytics.md).
