@@ -282,7 +282,7 @@ test('reprise : après un échec de migration, une nouvelle tentative réussit s
   assert.ok(await caches.has(cacheOf(A)), 'A intacte pendant tout le processus');
 });
 
-test('génération incomplète au moment de l\'activation (cache évincé) : reconstruite ou servie par le réseau, jamais mélangée', async () => {
+test('génération incomplète au moment de l\'activation (cache évincé) : page non étiquetée servie par le réseau (jamais sans code), ressource étiquetée refusée', async () => {
   const caches = makeCaches();
   const w = createWorker(A, { caches });
   await w.install();
@@ -290,8 +290,15 @@ test('génération incomplète au moment de l\'activation (cache évincé) : rec
   w.net.fail['js/app.js'] = true; // et impossible à reconstruire
   await w.activate();
   assert.ok(!(await caches.has(cacheOf(A))), 'pas de génération partielle');
+  // Page venue du réseau (non étiquetée) : ses ressources viennent aussi du réseau (même déploiement), sinon le site s'affiche sans style ni code.
+  delete w.net.fail['js/app.js'];
   const code = await w.fetch('js/app.js', { clientId: 'c1' });
-  assert.strictEqual(code.response.type, 'error', 'code jamais servi hors génération');
+  assert.strictEqual(await text(code.response), A.files['js/app.js'], 'code servi par le réseau');
+  const css = await w.fetch('css/style.css', { clientId: 'c1' });
+  assert.strictEqual(await text(css.response), A.files['css/style.css'], 'feuille de style servie par le réseau');
+  // Ressource ÉTIQUETÉE d'une génération disparue : jamais mélangée avec un autre déploiement.
+  const tagged = await w.fetch(`js/app.js?g=${A.generation}`, { clientId: 'c1' });
+  assert.strictEqual(tagged.response.type, 'error', 'code étiqueté jamais servi hors génération');
 });
 
 // ───────────── Données dynamiques ─────────────
