@@ -14,7 +14,7 @@
 //   - nettoyage : une ancienne génération n'est supprimée que lorsqu'aucun client vivant n'y est épinglé et qu'aucune mise à jour n'est
 //     en cours de préparation ou en attente.
 // Constantes ci-dessous réécrites par `node tools/sw-manifest.js --write` (contrôlées par la CI).
-const SW_GENERATION = 'g-438b1e312d3cec38';
+const SW_GENERATION = 'g-12b7ea2fba596242';
 const SW_SAFETY_POLICY_VERSION = 1;
 
 const MANIFEST_PATH = 'precache-manifest.json';
@@ -118,7 +118,15 @@ async function isGenerationComplete(generation) {
 }
 
 // Préparation atomique. Retourne le manifeste ; en cas d'échec : supprime SEULEMENT le cache incomplet de cette génération et relance l'erreur.
-async function prepareGeneration() {
+// Une seule préparation à la fois : l'installation, l'activation et la réparation automatique ne se marchent plus dessus
+// (sinon l'une supprimait le cache partiel que l'autre était en train de remplir).
+let preparing = null;
+function prepareGeneration() {
+  if (!preparing) preparing = prepareGenerationOnce().finally(() => { preparing = null; });
+  return preparing;
+}
+
+async function prepareGenerationOnce() {
   const manifest = await fetchManifest();
   if (await isGenerationComplete(manifest.generation)) return manifest; // déjà prête (réinstallation idempotente)
   await caches.delete(cacheNameOf(manifest.generation)); // reste incomplet d'une préparation interrompue (notre propre cache uniquement)

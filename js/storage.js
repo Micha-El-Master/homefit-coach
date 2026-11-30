@@ -106,6 +106,14 @@ function addKegelLog(entry) {
 const DEFAULT_TRAINING_DAYS = [1, 2, 4, 5];
 const DAYS_BY_TARGET = { 1: [3], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] };
 
+// Préparation avant un exercice minuté (maintien, échauffement, étirement, récupération) : 0 = aucune, 3 / 5 / 10 secondes, ou 'manual'
+// (le minuteur attend que la personne se déclare en position). Toute autre valeur retombe sur la valeur par défaut.
+const PREP_OPTIONS = [0, 3, 5, 10, 'manual'];
+const DEFAULT_PREP = 5;
+function normalizePrep(value) {
+  return PREP_OPTIONS.includes(value) ? value : DEFAULT_PREP;
+}
+
 function getSettings() {
   const defaults = {
     theme: 'auto',
@@ -115,6 +123,7 @@ function getSettings() {
     reminderTime: '08:00',
     lastReminderDate: null,
     restSeconds: 45,
+    prepSeconds: DEFAULT_PREP,
     trainingDays: DEFAULT_TRAINING_DAYS,
     equipment: ['chaise', 'charges'],
     diet: 'omnivore',
@@ -133,7 +142,12 @@ function getSettings() {
   if (!saved.trainingDays && saved.weeklyTarget) {
     merged.trainingDays = DAYS_BY_TARGET[saved.weeklyTarget] || DEFAULT_TRAINING_DAYS;
   }
+  merged.prepSeconds = normalizePrep(merged.prepSeconds);
   return merged;
+}
+
+function getPrepSeconds() {
+  return normalizePrep(getSettings().prepSeconds);
 }
 
 function saveSettings(settings) {
@@ -893,6 +907,9 @@ function validateImportData(data) {
     if (migrated.settings.restSeconds !== undefined
         && (!Number.isFinite(migrated.settings.restSeconds) || migrated.settings.restSeconds < 30 || migrated.settings.restSeconds > 90)) {
       throw new Error('Durée de repos invalide');
+    }
+    if (migrated.settings.prepSeconds !== undefined && !PREP_OPTIONS.includes(migrated.settings.prepSeconds)) {
+      throw new Error('Durée de préparation invalide');
     }
     if (migrated.settings.trainingDays !== undefined) {
       if (!Array.isArray(migrated.settings.trainingDays) || migrated.settings.trainingDays.length > 6
