@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Check-in matinal — HomeFit Coach</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="theme-color" content="#d4361a" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="app-shell" role="main">
+  <div class="topbar">
+    <a href="dashboard.html" class="back-link" style="margin:0;">← Retour</a>
+    <div class="topbar-actions">
+      <button class="icon-btn" aria-label="Changer le thème" data-theme-toggle title="Changer le thème">🌓</button>
+    </div>
+  </div>
+  <h1 style="margin-top:0;">🌅 Check-in matinal</h1>
+
+  <div class="card" id="checkin-blocked" hidden>
+    <h2>Entraînement suspendu par précaution</h2>
+    <p class="readiness-note" style="margin:0 0 12px;">Le check-in sert à choisir une séance : aucune séance n’est proposée pour le moment, il n’est donc pas proposé non plus. Tu peux revenir à l’accueil pour le détail.</p>
+    <a href="dashboard.html" class="btn btn-secondary">Retour à l’accueil</a>
+  </div>
+
+  <div id="checkin-main">
+    <p class="readiness-note" style="margin:-6px 0 14px;">Quatre questions, quelques secondes. C’est <strong>facultatif</strong> : si tu passes, rien ne change et tu n’es pas pénalisé. Tes réponses restent sur cet appareil et ne servent qu’à adapter la séance du jour.</p>
+
+    <form id="checkin-form" novalidate></form>
+
+    <div class="card" id="checkin-progress" role="status" aria-live="polite" hidden></div>
+
+    <div class="card" id="checkin-result" aria-live="polite" hidden>
+      <div class="hrs-head">
+        <div class="hrs-score" id="hrs-score" aria-label="Score de préparation"></div>
+        <div>
+          <p class="hrs-level" id="hrs-level"></p>
+          <p class="hrs-orientation" id="hrs-orientation"></p>
+        </div>
+      </div>
+      <p id="hrs-meaning"></p>
+      <ul class="hrs-factors" id="hrs-factors"></ul>
+      <p class="readiness-note" id="hrs-summary"></p>
+      <div class="readiness-actions">
+        <a id="checkin-session-cta" data-physical-entry="activity" class="btn btn-primary" href="workout.html">Voir ma séance du jour</a>
+      </div>
+      <p class="readiness-note" style="margin:12px 0 0;">Ce score est un repère de produit (pondérations provisoires), pas une mesure médicale. Il n’autorise jamais ce que tes précautions de sécurité interdisent.</p>
+    </div>
+
+    <div class="readiness-actions" style="margin-top:4px;">
+      <button type="button" class="btn btn-outline" id="checkin-skip">Passer pour aujourd’hui</button>
+      <button type="button" class="btn btn-secondary" id="checkin-reset" hidden>Recommencer</button>
+    </div>
+    <p style="margin:14px 0 0;"><a href="checkin-history.html" id="checkin-history-link" style="font-size:14px; font-weight:600; color:var(--primary);">📈 Voir mon historique</a></p>
+  </div>
+</div>
+
+<nav class="bottom-nav" id="bottom-nav" aria-label="Navigation principale"></nav>
+
+<script src="js/storage.js"></script>
+<script src="js/safety.js"></script>
+<script src="js/safety-intensity.js"></script>
+<script src="js/safety-policy.js"></script>
+<script src="js/safety-ui.js"></script>
+<script src="js/readiness.js"></script>
+<script src="js/analytics.js"></script>
+<script src="js/app.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // Le check-in sert à choisir une séance : si l'entraînement n'est pas autorisé (ou si la politique est illisible), il n'est pas proposé.
+  if (!isTrainingAuthorizedNow()) {
+    $('checkin-main').hidden = true;
+    $('checkin-blocked').hidden = false;
+  } else {
+    buildForm();
+    render();
+  }
+
+  function buildForm() {
+    const form = $('checkin-form');
+    READINESS_INDICATORS.forEach((id) => {
+      const q = READINESS_QUESTIONS[id];
+      const set = document.createElement('fieldset');
+      set.className = 'readiness-q';
+      set.dataset.indicator = id;
+      const legend = document.createElement('legend');
+      legend.textContent = `${q.icon} ${q.title}`;
+      const help = document.createElement('p');
+      help.className = 'q-help';
+      help.textContent = q.question;
+      const options = document.createElement('div');
+      options.className = 'scale-options';
+      q.options.forEach((label, index) => {
+        const value = index + 1;
+        const wrap = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = id;
+        input.value = String(value);
+        input.setAttribute('aria-label', `${q.title} : ${label} (${value} sur 5)`);
+        input.addEventListener('change', () => {
+          const wasComplete = computeReadiness((getReadinessToday() || {}).answers).status === 'complete';
+          saveReadinessAnswer(id, value); // enregistré immédiatement : le check-in du jour survit à un rechargement
+          if (!wasComplete && computeReadiness((getReadinessToday() || {}).answers).status === 'complete' && typeof analyticsCheckinCompleted === 'function') analyticsCheckinCompleted();
+          render();
+        });
+        const face = document.createElement('span');
+        face.textContent = String(value);
+        face.setAttribute('aria-hidden', 'true');
+        wrap.append(input, face);
+        options.appendChild(wrap);
+      });
+      const ends = document.createElement('div');
+      ends.className = 'scale-ends';
+      const first = document.createElement('span');
+      first.textContent = `1 : ${q.options[0].toLowerCase()}`;
+      const last = document.createElement('span');
+      last.textContent = `5 : ${q.options[4].toLowerCase()}`;
+      ends.append(first, last);
+      const caption = document.createElement('p');
+      caption.className = 'scale-caption';
+      caption.id = `caption-${id}`;
+      set.append(legend, help, options, ends, caption);
+      form.appendChild(set);
+    });
+  }
+
+  function render() {
+    const entry = getReadinessToday();
+    const plan = getReadinessPlan(entry);
+    const result = plan.result;
+    READINESS_INDICATORS.forEach((id) => {
+      const value = result.answers[id];
+      document.querySelectorAll(`input[name="${id}"]`).forEach((input) => { input.checked = Number(input.value) === value; });
+      $(`caption-${id}`).textContent = value ? `${READINESS_QUESTIONS[id].options[value - 1]} (${value}/5)` : '';
+    });
+    const progress = $('checkin-progress');
+    const resultCard = $('checkin-result');
+    $('checkin-reset').hidden = result.status === 'empty';
+    if (result.status === 'complete') {
+      progress.hidden = true;
+      const ex = plan.explanation;
+      $('hrs-score').innerHTML = `${result.score}<small>/ 100</small>`;
+      $('hrs-level').textContent = ex.label;
+      $('hrs-orientation').textContent = plan.blockedBySafety ? 'Aucune séance proposée pour le moment' : `Orientation : ${ex.orientation.toLowerCase()}`;
+      $('hrs-meaning').textContent = ex.meaning;
+      $('hrs-factors').innerHTML = '';
+      ex.factors.forEach((f) => {
+        const li = document.createElement('li');
+        const text = document.createElement('span');
+        text.textContent = `${f.icon} ${f.text}`;
+        const bar = document.createElement('span');
+        bar.className = 'hrs-bar';
+        const fill = document.createElement('span');
+        fill.style.width = `${Math.round((f.points / f.maxPoints) * 100)}%`;
+        bar.appendChild(fill);
+        li.append(text, bar);
+        $('hrs-factors').appendChild(li);
+      });
+      $('hrs-summary').textContent = ex.summary;
+      const cta = $('checkin-session-cta');
+      cta.textContent = plan.recovery ? '🧘 Voir la récupération du jour' : plan.adaptation ? '🏋️ Voir ma séance adaptée' : '🏋️ Voir ma séance du jour';
+      resultCard.hidden = false;
+      resultCard.dataset.level = result.level;
+    } else {
+      resultCard.hidden = true;
+      if (result.status === 'incomplete') {
+        progress.hidden = false;
+        const left = result.missing.length;
+        progress.innerHTML = '';
+        const p = document.createElement('p');
+        p.style.margin = '0';
+        p.textContent = `Check-in incomplet (${result.answered}/4). Il manque ${left} réponse${left > 1 ? 's' : ''} : le score sera calculé quand tu auras répondu aux quatre questions. Rien n’est supposé à ta place.`;
+        progress.appendChild(p);
+      } else {
+        progress.hidden = true;
+      }
+    }
+  }
+
+  $('checkin-skip').addEventListener('click', () => {
+    skipReadinessToday();
+    location.href = 'dashboard.html';
+  });
+  $('checkin-reset').addEventListener('click', () => {
+    resetReadinessToday();
+    render();
+  });
+</script>
+</body>
+</html>

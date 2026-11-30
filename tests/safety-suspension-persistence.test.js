@@ -127,7 +127,7 @@ test('compatibilité descendante : un ancien exemplaire de l\'application ignore
   const data = device(CHEST, { suspension: ['2026-10-01'] }).run('collectExportData()');
   assert.strictEqual(data.schemaVersion, 1);
   assert.deepStrictEqual(Object.keys(data).filter((k) => !['safetySuspension'].includes(k)).sort(),
-    ['adjustments', 'app', 'challenges', 'exportedAt', 'kegel', 'profile', 'recovery', 'schemaVersion', 'sessions', 'settings', 'shopping', 'water']);
+    ['adjustments', 'app', 'challenges', 'exportedAt', 'kegel', 'profile', 'readiness', 'readinessHistory', 'recovery', 'schemaVersion', 'sessions', 'settings', 'shopping', 'water']);
 });
 
 // ───────────── Données malformées ou manipulées ─────────────

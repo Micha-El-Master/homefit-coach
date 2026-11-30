@@ -737,6 +737,8 @@ button { font-family: inherit; }
   margin: 10px 0 6px;
 }
 .day-picker button {
+  min-width: 0;
+  padding: 0;
   aspect-ratio: 1;
   border-radius: 50%;
   border: 1.5px solid var(--border);
@@ -927,3 +929,55 @@ body.is-recovery .hide-on-recovery { display: none; }
 }
 .update-banner button { min-height: 40px; padding: 6px 14px; border-radius: 10px; border: 1.5px solid var(--primary, #d4361a); background: var(--primary, #d4361a); color: #fff; font-weight: 700; cursor: pointer; }
 .update-banner button#update-later { background: transparent; color: var(--primary, #d4361a); }
+
+/* HomeFit Readiness (check-in matinal) : mobile-first, thèmes clair et sombre via les variables existantes. */
+.readiness-card { border: 1.5px solid var(--surface-2); }
+.readiness-card[data-state='none'], .readiness-card[data-state='incomplete'] { border-color: var(--primary); }
+.readiness-card[data-state='skipped'] { background: var(--surface-2); }
+.readiness-card[data-state='adapted'] { border-color: var(--primary); background: var(--primary-light); }
+.readiness-card[data-state='recovery'] { border-color: var(--primary); background: var(--primary-light); }
+.readiness-card h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.readiness-card p { font-size: 14px; line-height: 1.5; margin: 0 0 10px; }
+.hrs-head { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; }
+.hrs-score { flex: 0 0 auto; width: 72px; height: 72px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 4px solid var(--primary); color: var(--text); font-weight: 800; font-size: 26px; line-height: 1; background: var(--surface); }
+.hrs-score small { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-top: 2px; }
+.hrs-level { font-size: 16px; font-weight: 700; margin: 0; }
+.hrs-orientation { font-size: 13px; color: var(--text-muted); margin: 2px 0 0; }
+.hrs-factors { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.hrs-factors li { font-size: 13px; line-height: 1.4; }
+.hrs-factors .hrs-bar { display: block; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
+.hrs-factors .hrs-bar > span { display: block; height: 100%; background: var(--primary); border-radius: 4px; }
+.readiness-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.readiness-actions .btn { width: auto; flex: 1 1 140px; padding: 12px; font-size: 14px; }
+
+.readiness-q { border: 0; margin: 0 0 12px; padding: 14px 14px 12px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow, 0 1px 3px rgba(0,0,0,.08)); }
+.readiness-q legend { font-weight: 700; font-size: 15px; padding: 0 4px; }
+.readiness-q .q-help { font-size: 13px; color: var(--text-muted); margin: 0 0 10px; }
+.scale-options { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.scale-options label { position: relative; display: block; }
+.scale-options input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.scale-options span { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: var(--radius-sm); border: 1.5px solid var(--surface-2);
+  background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 17px; }
+.scale-options input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
+.scale-options input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 2px; }
+.scale-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-top: 6px; gap: 8px; }
+.scale-caption { min-height: 20px; font-size: 14px; font-weight: 600; margin: 8px 0 0; }
+.readiness-note { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+/* Historique Readiness */
+.history-chart { width: 100%; height: auto; display: block; }
+.history-chart .chart-grid { stroke: var(--surface-2); stroke-width: 1; }
+.history-chart .chart-label { fill: var(--text-muted); font-size: 9px; }
+.history-chart .chart-line { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.history-chart .chart-dot { fill: var(--primary); stroke: var(--surface); stroke-width: 1.5; }
+.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.history-list li { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 2px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--surface-2); font-size: 14px; }
+.history-list li:last-child { border-bottom: 0; }
+.history-list .history-date { font-weight: 600; }
+.history-list .history-score { text-align: right; color: var(--primary); }
+.history-list .history-level { color: var(--text-muted); font-size: 13px; }
+.history-list .history-session { text-align: right; font-size: 13px; color: var(--text-muted); }
+
+/* L'attribut hidden doit toujours masquer (les classes d'affichage comme .btn ne doivent pas le contredire). */
+[hidden] { display: none !important; }

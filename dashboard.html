@@ -77,6 +77,8 @@
     <button class="btn btn-outline" data-next="standard">🔄 Recommencer le programme depuis le début</button>
   </div>
 
+  <div class="card readiness-card" id="readiness-card" hidden aria-live="polite"></div>
+
   <div class="card" id="today-card">
     <h2 id="today-title">Aujourd'hui</h2>
     <p id="today-subtitle" style="color:var(--text-muted); font-size:14px; margin-top:-8px;"></p>
@@ -133,8 +135,10 @@
 <script src="js/exercises.js"></script>
 <script src="js/workouts.js"></script>
 <script src="js/challenges.js"></script>
+<script src="js/readiness.js"></script>
 <script src="js/community.js"></script>
 <script src="js/timer.js"></script>
+<script src="js/analytics.js"></script>
 <script src="js/app.js"></script>
 <script>
   (async function showBackupReminder() {
@@ -330,6 +334,64 @@
     .join('');
 
   if ([0, 1].includes(new Date().getDay())) document.getElementById('recap-card').style.display = 'block';
+
+  // ── Carte Readiness (check-in matinal facultatif) ──
+  // Elle n'existe que si l'entraînement est autorisé par la politique de sécurité (sinon aucune séance à adapter : la carte est masquée).
+  // Ne pas faire de check-in n'est jamais une faute : aucun message de reproche, aucune baisse de score, le moteur reste celui d'avant.
+  (function renderReadinessCard() {
+    const card = document.getElementById('readiness-card');
+    if (!policy.canStartTraining || !isTrainingAuthorizedNow()) { card.hidden = true; return; }
+    const entry = getReadinessToday();
+    const rp = getReadinessPlan(entry);
+    const r = rp.result;
+    const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
+    const link = (href, text, cls, physical) => { const a = el('a', text, cls); a.href = href; if (physical) a.setAttribute('data-physical-entry', 'activity'); return a; };
+    card.textContent = '';
+    let state;
+    if (r.status === 'complete') state = rp.recovery ? 'recovery' : rp.adaptation ? 'adapted' : 'done';
+    else if (r.status === 'incomplete') state = 'incomplete';
+    else state = rp.skipped ? 'skipped' : 'none';
+    card.dataset.state = state;
+    card.dataset.level = r.level || '';
+    const actions = el('div', undefined, 'readiness-actions');
+    if (state === 'none') {
+      card.append(el('h2', '🌅 Check-in matinal'),
+        el('p', 'Quatre questions rapides (sommeil, énergie, courbatures, stress) pour adapter ta séance à ta forme du jour. C’est facultatif.'));
+      actions.append(link('checkin.html', 'Faire mon check-in', 'btn btn-primary'));
+      const skip = el('button', 'Passer pour aujourd’hui', 'btn btn-secondary');
+      skip.type = 'button';
+      skip.addEventListener('click', () => { skipReadinessToday(); renderReadinessCard(); });
+      actions.append(skip);
+    } else if (state === 'skipped') {
+      card.append(el('h2', '🌅 Check-in matinal'), el('p', 'Check-in passé pour aujourd’hui : pas de souci, ta séance reste celle prévue. Tu peux le faire quand tu veux.'));
+      actions.append(link('checkin.html', 'Faire mon check-in', 'btn btn-secondary'));
+    } else if (state === 'incomplete') {
+      const left = r.missing.length;
+      card.append(el('h2', '🌅 Check-in à terminer'), el('p', `Il te manque ${left} réponse${left > 1 ? 's' : ''} (${r.answered}/4) : le score sera calculé une fois les quatre questions renseignées.`));
+      actions.append(link('checkin.html', 'Terminer mon check-in', 'btn btn-primary'));
+    } else {
+      const ex = rp.explanation;
+      const head = el('div', undefined, 'hrs-head');
+      const score = el('div', String(r.score), 'hrs-score');
+      score.append(el('small', '/ 100'));
+      score.setAttribute('aria-label', `Score de préparation : ${r.score} sur 100`);
+      const txt = el('div');
+      txt.append(el('p', ex.label, 'hrs-level'), el('p', `Orientation : ${ex.orientation.toLowerCase()}`, 'hrs-orientation'));
+      head.append(score, txt);
+      card.append(el('h2', state === 'recovery' ? '🧘 Récupération prioritaire' : state === 'adapted' ? '🌅 Séance adaptée à ta forme' : '🌅 Bonne forme aujourd’hui'), head,
+        el('p', ex.meaning), el('p', ex.summary));
+      const cta = rp.recovery ? link('workout.html', '🧘 Voir la récupération du jour', 'btn btn-primary', true) : link('workout.html', rp.adaptation ? '🏋️ Voir ma séance adaptée' : '🏋️ Voir ma séance du jour', 'btn btn-primary', true);
+      actions.append(cta, link('checkin.html', 'Modifier mon check-in', 'btn btn-secondary'));
+    }
+    card.append(actions);
+    if (getReadinessHistory().length) {
+      const historyLink = link('checkin-history.html', '📈 Mon historique Readiness', 'readiness-history-link');
+      historyLink.style.cssText = 'display:inline-block; margin-top:10px; font-size:13px; font-weight:600; color:var(--primary);';
+      card.append(historyLink);
+    }
+    card.hidden = false;
+    guardPhysicalEntries();
+  })();
 
   if (plan.shortfall > 0 && policy.canStartTraining) {
     const alert = document.getElementById('week-alert');

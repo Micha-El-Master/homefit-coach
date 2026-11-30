@@ -78,10 +78,10 @@ test('parcours avec profil reste accessible', async ({ page }, testInfo) => {
       scrollWidth: document.documentElement.scrollWidth,
     }));
 
-    // Baseline connue : ces deux écrans dépassent encore à 320 px.
+    // Plus aucun dépassement connu à 320 px (réglages corrigés : sélecteur de jours ; nutrition : plus de dépassement constaté).
     // Le tableau protège contre toute nouvelle régression dans les autres tailles.
     const knownOverflow = testInfo.project.name === 'mobile-320'
-      && ['/nutrition.html', '/settings.html'].includes(path);
+      && [].includes(path);
     const hasOverflow = layout.scrollWidth > layout.innerWidth;
 
     expect(hasOverflow).toBe(knownOverflow);

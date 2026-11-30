@@ -1,35 +1,43 @@
 {
   "format": 1,
-  "generation": "g-b71dd4d6b8c0c0da",
+  "generation": "g-a81cce1ef53b7678",
   "safetyPolicyVersion": 1,
   "resources": [
     {
       "url": "about.html",
-      "hash": "ee921cfc88a89e53aa3bb554e145f588b96a1602f4599c23f45fb0209f45e206"
+      "hash": "855b053f99e1289540ad93f0de9ada697b4548270529ea83b0e24ac7445427a0"
     },
     {
       "url": "challenges.html",
-      "hash": "cb2a97f8deb0067f23fa37fa57379ca44f7d71d4715a98ee8ceb05aa57403a5a"
+      "hash": "e9a59a4e413e014da1142da6c44d4baa47b2c808026a760c698be3b4b8d6c477"
+    },
+    {
+      "url": "checkin-history.html",
+      "hash": "aa6ae99330675f86a5034b59e260f5d900a2f0821bfffd653f8164a9d5a392e7"
+    },
+    {
+      "url": "checkin.html",
+      "hash": "3e69a9f6dab37f64a4631fdb3a80a639772d7cb88a6847e22c2dc70b9d5cdffb"
     },
     {
       "url": "coach.html",
-      "hash": "84685e16421bbbbbcb8819c33d7ce7f4d34b9431d8e6dc338b2b0ab74cf19118"
+      "hash": "f5b62ab370e8b0700a8804c12c8ca97da84b4a7d7900620035db72e8034cbf9b"
     },
     {
       "url": "community.html",
-      "hash": "4e37e35023292b322060fc0bdd74c7ff3eeb64331fdb292cf2c06650a0e1d5b5"
+      "hash": "1b0c837fe3c7edef5be72a33ab0eb976ac9cf570883b8d08258da2292af8ca76"
     },
     {
       "url": "css/style.css",
-      "hash": "117db0d03c7fd48d907ee7e202033f010d23a248df491976e1f92c0d91c31683"
+      "hash": "4f871cc12d89752837698dbd3984a88614b2db512faa93165ca0453bae99ebe2"
     },
     {
       "url": "dashboard.html",
-      "hash": "0bbda10601b59dee2874c65c45ed6661b4d11660bf48b63725693f699fbcf971"
+      "hash": "8bc8041346a15ae88d8aa9d7aa1cd45df2efbb4318eda8bf5ad66eb78b9195c3"
     },
     {
       "url": "exercise.html",
-      "hash": "b7804da41f0767d02da815c3dd4ee959692ccc3a624d288ad47415226e9f12dd"
+      "hash": "cfdb7232527458c928182f4842dd75134184a54dcbe3fe4cda192da9fadf1144"
     },
     {
       "url": "icons/apple-touch-icon.png",
@@ -289,15 +297,19 @@
     },
     {
       "url": "index.html",
-      "hash": "a5afbbd794b1a8c59ca66673b12fb1b513a0d9a62c86b8ad95ce6658df31da99"
+      "hash": "a6475813e802b558ba79987a9cf1c715f230d1c2d8d5c177cfa10bcd46a81d4d"
     },
     {
       "url": "jeune.html",
-      "hash": "17973910eb366b99cc0f3f25016b329e3ca46d28b13a8ab334bf890f6c2b22fe"
+      "hash": "ba65b91b63d83ed144f40768dc4a226a29ad2ea68316690e558cf8e2c7ac064d"
+    },
+    {
+      "url": "js/analytics.js",
+      "hash": "ce04861df3d46021c50acc91c02c2c27752cee01b61c749235851c5e8da37fe3"
     },
     {
       "url": "js/app.js",
-      "hash": "210bc5133176d4b34b5e722b6f1c299ab12adb575193a8bc6e0205f57f73facd"
+      "hash": "3c3e97bbeeac38d8e84648d9e4cb21b82f73a682187d4ad4ebed729362cf6e47"
     },
     {
       "url": "js/badges.js",
@@ -322,6 +334,10 @@
     {
       "url": "js/meals.js",
       "hash": "b554c60a63ce4cf37e3775b1afe1dc211f24b43f6f6ecb67cadf4f3959f774ac"
+    },
+    {
+      "url": "js/readiness.js",
+      "hash": "bf38841cedc44a21ab4163a6af4fb20f9b93f94b945a17f40ca3d405447f8ddf"
     },
     {
       "url": "js/recap.js",
@@ -353,7 +369,7 @@
     },
     {
       "url": "js/storage.js",
-      "hash": "3401fdd655886be62b9c0c321aa4effd0a9cec35cb96c8093cca85c32b6c86e2"
+      "hash": "3f09ca6242d63fbf91d958d3f081c83ad59a3e9225b2b9c6a09e71bc431c6d18"
     },
     {
       "url": "js/timer.js",
@@ -365,11 +381,11 @@
     },
     {
       "url": "kegel.html",
-      "hash": "3a31473e1744e73b7576770f31bb03dc29d17093d142bf65259ad92d0bea3fe6"
+      "hash": "a02d12e893f1bcfe87b27a7b7c803e8315ed644faca5da1c7d3b1f2e5ca83057"
     },
     {
       "url": "library.html",
-      "hash": "563a0feef7205bc5fe75ceb438534f20c24a17490d22bcf8bf576ff0925bac44"
+      "hash": "e278778a626b3c57b4f81ad763e0fcf0d4a014b8ba035b05a85826d1ce8b6ef9"
     },
     {
       "url": "manifest.json",
@@ -377,31 +393,31 @@
     },
     {
       "url": "nutrition.html",
-      "hash": "f563eb0e26754dd074cf1c1da3461af4ec15a6c4d5b94a0aca3fe518e3c710b3"
+      "hash": "78648d388200bf4d5d12c106c19cf4f6f1adf09d1ac444d498ef68d399225f19"
     },
     {
       "url": "partager.html",
-      "hash": "43cb9b3906f00189f32af7fc45fd042cbcbca2d0f84a295662583d0027bab285"
+      "hash": "753c61e0ae4288ab807b7d0a1005672203b1debecb3df98b5f8d9d929f0af892"
     },
     {
       "url": "progress.html",
-      "hash": "ab4fabdde6991c0409bf5ad74f679fbb3986874a6226e45de065aab7bdc5b285"
+      "hash": "aa1bc20bd0bdf13231efe9bba424c4cd19d1aec4a6b7164f870dcd690ae940af"
     },
     {
       "url": "recap.html",
-      "hash": "a23e356cad34c38636f11942677fd06301b33f8943bef8f1749bcea44cef143a"
+      "hash": "dfb80b51d37c7d4d68b1d659b4d7cb8d582ebf0f56c5c2c47fc96b5f7d738535"
     },
     {
       "url": "settings.html",
-      "hash": "80ab2240340847b896edc8a50a61e8da8bf7715b85d2bedc9fbffd63143251ab"
+      "hash": "624eaee4d3a43a3d0711a8930e188797018236634074322277906a03eae893c1"
     },
     {
       "url": "test.html",
-      "hash": "3df08f2f691105c6ac992af9bf912bc8344cbd828002beebd940e9e836393296"
+      "hash": "617f25eebba552dd5e4770447fdf8cc08a735ffe1b0c8aa5464414d2972880ee"
     },
     {
       "url": "workout.html",
-      "hash": "438c893ece382aa3f2dc635dc2c1532e146dc343d8187029cda859d2eaadcdc7"
+      "hash": "fd4287dc79abd349c600117932ba6e02421db3b4e7b6860edab8c583c11b63c6"
     }
   ]
 }

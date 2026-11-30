@@ -5,7 +5,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const FILES = ['js/storage.js', 'js/safety.js', 'js/safety-intensity.js', 'js/safety-policy.js', 'js/exercises.js', 'js/illustrations.js', 'js/workouts.js', 'js/badges.js', 'js/recap.js', 'js/meals.js', 'js/challenges.js', 'js/community.js', 'js/statut.js', 'js/timer.js'];
+const FILES = ['js/storage.js', 'js/safety.js', 'js/safety-intensity.js', 'js/safety-policy.js', 'js/exercises.js', 'js/illustrations.js', 'js/workouts.js', 'js/badges.js', 'js/recap.js', 'js/meals.js', 'js/challenges.js', 'js/readiness.js', 'js/analytics.js', 'js/community.js', 'js/statut.js', 'js/timer.js'];
 
 function createApp({ now = new Date(2026, 9, 15, 12, 0, 0), store = {} } = {}) {
   const fixed = now.getTime();
@@ -60,6 +60,7 @@ function createApp({ now = new Date(2026, 9, 15, 12, 0, 0), store = {} } = {}) {
 
   return {
     store,
+    sandbox,
     // Les valeurs retournées sont clonées : les tableaux/objets d'un autre contexte ne se comparent pas en mode strict.
     run: (code) => {
       const clone = (v) => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);

@@ -43,6 +43,12 @@
       <button class="btn btn-outline" id="coach-banner-clear" style="width:auto; padding:8px 14px; font-size:13px;">Retirer l'adaptation</button>
     </div>
 
+    <div class="card" id="readiness-banner" style="display:none; background:var(--primary-light); border:1.5px solid var(--primary);">
+      <strong id="readiness-banner-title">🌅 Adaptée à ta préparation du jour</strong>
+      <p id="readiness-banner-text" style="font-size:13px; margin:6px 0 10px; line-height:1.5;"></p>
+      <button class="btn btn-outline" id="readiness-banner-clear" style="width:auto; padding:8px 14px; font-size:13px;">Faire la séance habituelle</button>
+    </div>
+
     <ul id="exercise-list"></ul>
 
     <div class="card hide-on-recovery" style="margin-top:4px;">
@@ -173,8 +179,10 @@
 <script src="js/exercises.js"></script>
 <script src="js/illustrations.js"></script>
 <script src="js/workouts.js"></script>
+<script src="js/readiness.js"></script>
 <script src="js/badges.js"></script>
 <script src="js/timer.js"></script>
+<script src="js/analytics.js"></script>
 <script src="js/app.js"></script>
 <script>
   const profile = getProfile();
@@ -182,7 +190,15 @@
   const chosenTitle = new URLSearchParams(location.search).get('s');
   // Un jour de jeûne, la séance proposée par défaut est la récupération douce.
   const fastToday = fastPhaseOn(todayISO());
-  const today = getTodayWorkout(profile, chosenTitle || (fastToday && fastToday.phase === 'fast' ? RECOVERY_TITLE : null));
+  // Readiness : check-in du jour (le cas échéant). La sécurité passe AVANT : getTodayWorkout et applyCoachAdaptation interrogent la politique,
+  // et le plan Readiness est vide si l'entraînement n'est pas autorisé. Sans check-in complet : comportement normal du moteur existant.
+  const readinessPlan = getReadinessPlan();
+  const readinessOverridden = sessionStorage.getItem('readinessOverride') === todayISO(); // « séance habituelle » choisie aujourd'hui
+  const today = getTodayWorkout(profile, chooseReadinessTitle(readinessPlan, {
+    chosenTitle,
+    fastTitle: fastToday && fastToday.phase === 'fast' ? RECOVERY_TITLE : null,
+    overridden: readinessOverridden,
+  }));
 
   const adaptationRaw = sessionStorage.getItem('coachAdaptation');
   const adaptation = adaptationRaw ? JSON.parse(adaptationRaw) : null;
@@ -198,6 +214,22 @@
     const adaptationNote = describeSafetyEnforcement(adapted.guard);
     if (adaptationNote) today.safetyNote = [today.safetyNote, adaptationNote].filter(Boolean).join(' ');
   }
+
+  // Adaptation Readiness (volume réduit / séance légère) : MÊME mécanisme que l'adaptation du coach, donc mêmes garde-fous. Un choix explicite
+  // du coach ou la séance habituelle choisie par la personne l'emportent ; une récupération n'est jamais réduite davantage.
+  let readinessApplied = null;
+  if (!adaptation) {
+    const adaptedByReadiness = applyReadinessAdaptation(today.exercises, readinessPlan, profile, REST_SECONDS, { overridden: readinessOverridden, isRecovery: !!today.recovery });
+    if (adaptedByReadiness.applied) {
+      today.exercises = adaptedByReadiness.exercises;
+      REST_SECONDS = adaptedByReadiness.restSeconds;
+      today.safetyStatus = adaptedByReadiness.guard.status;
+      readinessApplied = adaptedByReadiness.adaptation;
+      const readinessNote = describeSafetyEnforcement(adaptedByReadiness.guard);
+      if (readinessNote) today.safetyNote = [today.safetyNote, readinessNote].filter(Boolean).join(' ');
+    }
+  }
+  const readinessRecoveryShown = !!(readinessPlan.recovery && today.recovery && !chosenTitle && !readinessOverridden && !(fastToday && fastToday.phase === 'fast'));
 
   // Échauffement et étirements : mêmes règles de sécurité que les exercices de la séance.
   // Une phase sans aucun mouvement compatible est ignorée (jamais d'exercice incompatible forcé).
@@ -281,6 +313,17 @@
       options.cooldown = cooldownBox.checked;
       saveSettings({ ...getSettings(), cooldown: options.cooldown });
     });
+
+    // Trace de l'adaptation Readiness : pourquoi la séance est différente, et comment revenir à la séance habituelle.
+    if ((readinessApplied || readinessRecoveryShown) && today.safetyStatus !== 'blocked') {
+      document.getElementById('readiness-banner').style.display = 'block';
+      document.getElementById('readiness-banner-title').textContent = readinessRecoveryShown ? '🧘 Récupération prioritaire aujourd’hui' : '🌅 Séance adaptée à ta préparation du jour';
+      document.getElementById('readiness-banner-text').textContent = `${(readinessApplied || readinessPlan.trace).label}. ${readinessPlan.explanation.summary}${readinessRecoveryShown ? ' Tu peux aussi prendre un jour de repos.' : ''}`;
+      document.getElementById('readiness-banner-clear').addEventListener('click', () => {
+        sessionStorage.setItem('readinessOverride', todayISO());
+        location.href = 'workout.html' + (chosenTitle ? `?s=${encodeURIComponent(chosenTitle)}` : '');
+      });
+    }
 
     if (adaptation) {
       document.getElementById('coach-banner').style.display = 'block';
