@@ -40,6 +40,7 @@
   const normalize = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
   function thumb(ex) {
+    if (DRAWN_EXERCISES[ex.id]) return renderDrawnThumb(ex.id);
     if (!PHOTO_EXERCISES.has(ex.id)) return `<div class="emoji">${ex.icon}</div>`;
     const photo = PHOTO_ALIAS[ex.id] || ex.id;
     return `<img class="lib-thumb" src="images/thumbs/${photo}.jpg" alt="" loading="lazy" width="64" height="48" />`;

@@ -223,3 +223,26 @@ test('intégrité : chaque exercice avec photo a sa miniature pour la bibliothè
   const absent = bases.filter((b) => !fs.existsSync(path.join(ROOT, 'images', 'thumbs', `${b}.jpg`)));
   assert.deepStrictEqual(absent, []);
 });
+
+test('intégrité : chaque exercice dessiné a deux positions, un texte alternatif et ne chevauche pas une photo', () => {
+  const app = createApp();
+  const drawn = app.run('Object.keys(DRAWN_EXERCISES)');
+  assert.deepStrictEqual(drawn.sort(), ['etirement-ischios', 'etirement-pectoraux', 'etirement-quadriceps', 'genoux-hauts', 'jumping-jacks', 'rotations-hanches']);
+  for (const id of drawn) {
+    assert.ok(app.run(`EXERCISES[${JSON.stringify(id)}]`), `${id} existe dans le catalogue`);
+    assert.strictEqual(app.run(`DRAWN_EXERCISES[${JSON.stringify(id)}].frames.length`), 2, id);
+    assert.ok(app.run(`DRAWN_EXERCISES[${JSON.stringify(id)}].label.length`) > 60, `texte alternatif de ${id}`);
+    assert.strictEqual(app.run(`PHOTO_EXERCISES.has(${JSON.stringify(id)})`), false, `${id} : photo ET dessin`);
+    const html = app.run(`renderExerciseMedia(EXERCISES[${JSON.stringify(id)}])`);
+    assert.match(html, /class="exo-drawn"/);
+    assert.strictEqual((html.match(/<svg /g) || []).length, 2);
+    assert.ok(!/<script|onerror|onload|javascript:/i.test(html), `${id} : aucun code actif dans le dessin`);
+  }
+});
+
+test('intégrité : aucun exercice des routines (échauffement, étirements) n\'est resté sans photo ni dessin, sauf la respiration', () => {
+  const app = createApp();
+  const ids = app.run('[...new Set([...WARMUP_ROUTINE, ...COOLDOWN_ROUTINE].map((e) => e.id))]');
+  const missing = ids.filter((id) => !app.run(`PHOTO_EXERCISES.has(${JSON.stringify(id)}) || !!DRAWN_EXERCISES[${JSON.stringify(id)}]`));
+  assert.deepStrictEqual(missing, []);
+});

@@ -27,6 +27,7 @@ node serve.js   # puis ouvrir http://localhost:4173
 ## Crédits
 
 - Photos d'exercices : [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (licence Unlicense, domaine public).
+- Illustrations des échauffements et étirements sans photo libre correspondante (montées de genoux, jumping jacks, rotations des hanches, étirements des cuisses, de l'arrière de la cuisse et des pectoraux) : dessins originaux de l'application, en deux positions (`DRAWN_EXERCISES` dans `js/illustrations.js`).
 - Photos des burpees : Taco Fleur, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Burpee), licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), redimensionnées.
 
 ## Tests

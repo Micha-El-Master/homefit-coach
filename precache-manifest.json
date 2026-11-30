@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "generation": "g-12b7ea2fba596242",
+  "generation": "g-6d0ccf466ec9ae63",
   "safetyPolicyVersion": 1,
   "resources": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "url": "css/style.css",
-      "hash": "3481665720c32a4993cff96b26af7c56d590834486badb0081621051eea2e50a"
+      "hash": "c6c2693519d745ffff6da424f994c177153c861e6ed9a2798eeeef9a9aea16af"
     },
     {
       "url": "dashboard.html",
@@ -108,6 +108,14 @@
       "hash": "9210e0fb0202c306026d45a55703aaec89b3bef7aafeb7791aa1d06adcf58ab3"
     },
     {
+      "url": "images/exercises/etirement-epaules-0.jpg",
+      "hash": "ee993f59cdf23e1f6e8e8f26a4020d9672f0fa04b1ca61b8bd035d5e668096ad"
+    },
+    {
+      "url": "images/exercises/etirement-epaules-1.jpg",
+      "hash": "7ce9adbb10af240eb66c8b7b9add1c9ad90faaa0e01487945d9d4814073467cf"
+    },
+    {
       "url": "images/exercises/extension-triceps-0.jpg",
       "hash": "f1689989803e4463fb92bcc955d96b422f6f5ef9ebd23d9a9e9547ab1242932f"
     },
@@ -170,6 +178,22 @@
     {
       "url": "images/exercises/pont-fessier-1.jpg",
       "hash": "3eacd0851b56e3e1ea29a0a73c596b0d10e4bc746dd64afaed50d7255eae0819"
+    },
+    {
+      "url": "images/exercises/posture-enfant-0.jpg",
+      "hash": "ae5c1e19e5a1f5a97885e202ce28ae64ce2466821e4b4803d3970543448227d5"
+    },
+    {
+      "url": "images/exercises/posture-enfant-1.jpg",
+      "hash": "a359b6af264467f622fd36cb05853dce7a966beb4320421108c88798c263871a"
+    },
+    {
+      "url": "images/exercises/rotations-bras-0.jpg",
+      "hash": "80476362f2523c923c941ce4f97895cb7494ac897240b4369261e448c1080d7c"
+    },
+    {
+      "url": "images/exercises/rotations-bras-1.jpg",
+      "hash": "793ff22c3a5125071c421366b97e018233bb78e38dd28efa35455accb53c49d7"
     },
     {
       "url": "images/exercises/rowing-serviette-0.jpg",
@@ -240,6 +264,10 @@
       "hash": "7384bddc254eede254841613520bcefc8c4b4135cc14c6e58f8d00b13813a76c"
     },
     {
+      "url": "images/thumbs/etirement-epaules.jpg",
+      "hash": "b145aa5d9a0e5096623cba58e6809cdc581262fbe96de73b181b1509b3ad8325"
+    },
+    {
       "url": "images/thumbs/extension-triceps.jpg",
       "hash": "7859f7c242f641ac5002eb25cd7b69a34c86cb7a3426193d33f2cdace918072e"
     },
@@ -270,6 +298,14 @@
     {
       "url": "images/thumbs/pont-fessier.jpg",
       "hash": "89910b1ffbda903383318a6c66b134f725e4c9a04bb75613c4fd9bddc6d28981"
+    },
+    {
+      "url": "images/thumbs/posture-enfant.jpg",
+      "hash": "1d982256c7dd4db6fea7dc6e592644e20b05671d8baa00d4902e0b45140c77a7"
+    },
+    {
+      "url": "images/thumbs/rotations-bras.jpg",
+      "hash": "0bf5ac4c86058d69a90680729478fe688113dad34ef2ec41ed4a3f6205307b4b"
     },
     {
       "url": "images/thumbs/rowing-serviette.jpg",
@@ -329,7 +365,7 @@
     },
     {
       "url": "js/illustrations.js",
-      "hash": "2f2d21aeca52424f8a4c32cc998b24785e90d999ae21133a35a16b217931a34c"
+      "hash": "1bdae383c66bd5306df05378d90ce5cdf85644d3e7a034969f438d63199c51c0"
     },
     {
       "url": "js/meals.js",
@@ -385,7 +421,7 @@
     },
     {
       "url": "library.html",
-      "hash": "e278778a626b3c57b4f81ad763e0fcf0d4a014b8ba035b05a85826d1ce8b6ef9"
+      "hash": "d6e315ea5dba16565792e922eb63977fa5548c752c164e15d1cdc6cc5c6a2172"
     },
     {
       "url": "manifest.json",
