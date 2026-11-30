@@ -76,4 +76,4 @@ Check-in facultatif de quatre indicateurs (sommeil, énergie, courbatures, stres
 
 ## Statistiques d'utilisation (facultatif)
 
-Client Analytics minimal, **refusé par défaut**, réservé aux adultes, sans collecteur tant qu'il n'existe pas (indisponible). Détails et contrat du futur collecteur privé : [docs/analytics.md](docs/analytics.md).
+Client Analytics minimal, **refusé par défaut** : aucun envoi sans l'accord explicite d'un adulte (Réglages). Collecteur privé (Cloudflare Worker + D1, dépôt séparé). Détails et contrat : [docs/analytics.md](docs/analytics.md).

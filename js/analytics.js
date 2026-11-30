@@ -7,8 +7,9 @@
 //  - l'état (consentement, identifiant) reste sur l'appareil : jamais exporté, jamais importé ;
 //  - l'application fonctionne identiquement sans Analytics, hors ligne, ou si l'envoi échoue.
 
-// Adresse du collecteur privé. Vide tant qu'il n'existe pas : Analytics est alors indisponible.
-const ANALYTICS_ENDPOINT = '';
+// Adresse du collecteur privé (Cloudflare Worker, dépôt privé séparé). Vide = Analytics indisponible.
+// Analytics reste refusé par défaut : rien n'est envoyé sans l'accord explicite d'un adulte (Réglages).
+const ANALYTICS_ENDPOINT = 'https://homefit-analytics.homefit-app.workers.dev/collect';
 
 const ANALYTICS_STATE_KEY = 'hfc_analytics';
 const ANALYTICS_QUEUE_KEY = 'hfc_analytics_queue';
@@ -112,14 +113,16 @@ function analyticsEndpoint() {
     } catch (e) { /* adresse invalide */ }
     return '';
   };
-  const configured = valid(ANALYTICS_ENDPOINT);
-  if (configured) return configured;
-  // Surcharge de développement/test : uniquement quand l'application elle-même tourne sur localhost.
+  // Surcharge de développement/test : UNIQUEMENT quand l'application elle-même tourne sur localhost (jamais en production).
+  // Une valeur présente mais invalide (ex. « off ») rend Analytics indisponible ; sinon elle remplace l'adresse configurée.
   try {
     const host = location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') return valid(sessionStorage.getItem(ANALYTICS_DEV_ENDPOINT_KEY));
+    if (host === 'localhost' || host === '127.0.0.1') {
+      const dev = sessionStorage.getItem(ANALYTICS_DEV_ENDPOINT_KEY);
+      if (dev) return valid(dev);
+    }
   } catch (e) { /* indisponible */ }
-  return '';
+  return valid(ANALYTICS_ENDPOINT);
 }
 
 // Analytics n'est proposé que si un collecteur existe ET que l'utilisateur s'est déclaré adulte.

@@ -1,7 +1,8 @@
 # HomeFit Analytics — client (application) et contrat du collecteur
 
-Statut : **client implémenté, collecteur inexistant**. `ANALYTICS_ENDPOINT` (dans `js/analytics.js`) est **vide** : tant qu'aucun
-collecteur privé n'existe, Analytics est « Pas disponible pour le moment » et ne fait strictement rien (ni identifiant, ni file, ni requête).
+Statut : **client et collecteur en place**. `ANALYTICS_ENDPOINT` (dans `js/analytics.js`) pointe vers le collecteur privé
+(Cloudflare Worker + D1, dépôt privé séparé). Analytics reste **refusé par défaut** : sans l'accord explicite d'un adulte (Réglages), rien n'est créé,
+mis en file ni envoyé. Si l'adresse est vidée, Analytics redevient « Pas disponible pour le moment ».
 
 ## Règles appliquées par le client
 

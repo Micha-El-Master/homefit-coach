@@ -36,11 +36,29 @@ test('par défaut : refusé, aucun état, aucune file, aucun envoi', async () =>
 });
 
 test('sans collecteur configuré : indisponible, même pour un adulte', () => {
-  const { a } = app({ endpoint: '' });
+  const { a } = app({ endpoint: 'off' }); // valeur de développement invalide : collecteur indisponible
   a.run("analyticsSetAge('adult')");
   assert.strictEqual(a.run('analyticsAvailable()'), false);
   assert.strictEqual(a.run('analyticsGrant()'), false);
   assert.strictEqual(a.store.hfc_analytics && state(a).consent, false);
+});
+
+test('adresse du collecteur configurée : https, hôte workers.dev du projet, chemin /collect', () => {
+  const { a } = app();
+  a.run("globalThis.location = { hostname: 'micha-el-master.github.io', pathname: '/homefit-coach/dashboard.html' }");
+  const url = new URL(a.run('ANALYTICS_ENDPOINT'));
+  assert.strictEqual(url.protocol, 'https:');
+  assert.strictEqual(url.hostname, 'homefit-analytics.homefit-app.workers.dev');
+  assert.strictEqual(url.pathname, '/collect');
+  assert.strictEqual(a.run('analyticsEndpoint()'), url.href);
+});
+
+test('en production la surcharge de développement est IGNORÉE (seul l\'hôte configuré est utilisable)', () => {
+  const { a } = app({ endpoint: 'https://evil.example/collect' });
+  a.run("globalThis.location = { hostname: 'micha-el-master.github.io', pathname: '/homefit-coach/dashboard.html' }");
+  assert.strictEqual(new URL(a.run('analyticsEndpoint()')).hostname, 'homefit-analytics.homefit-app.workers.dev');
+  a.run("analyticsSetAge('adult')");
+  assert.strictEqual(a.run('analyticsIsEnabled()'), false, 'toujours refusé par défaut');
 });
 
 test('adresse non sûre refusée (http distant, schéma exotique)', () => {
