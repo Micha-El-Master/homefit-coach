@@ -44,10 +44,10 @@ const OPT_IN = async (page) => {
   await page.locator('label.switch:has(#analytics-switch)').click();
 };
 
-test('par défaut (collecteur absent) : carte « pas disponible », interrupteur inactif, aucune requête', async ({ page }) => {
+test('collecteur indisponible (adresse vide) : carte « pas disponible », interrupteur inactif, aucune requête', async ({ page }) => {
   const seen = [];
   page.on('request', (r) => { if (!r.url().includes('127.0.0.1:4173')) seen.push(r.url()); });
-  await seed(page);
+  await seed(page, { endpoint: 'off' });
   await page.goto('/settings.html');
   await expect(page.locator('#analytics-card h2')).toContainText('Statistiques d\'utilisation (facultatif)');
   await expect(page.locator('#analytics-card')).toContainText('Refusé par défaut');
@@ -57,6 +57,22 @@ test('par défaut (collecteur absent) : carte « pas disponible », interrupteur
   for (const p of ['dashboard', 'workout', 'progress', 'settings']) await page.goto(`/${p}.html`);
   expect(seen).toEqual([]);
   expect(await page.evaluate(() => [localStorage.getItem('hfc_analytics'), localStorage.getItem('hfc_analytics_queue')])).toEqual([null, null]);
+});
+
+test('collecteur de production configuré, sans consentement : AUCUNE requête vers l\'extérieur, l\'âge est demandé d\'abord', async ({ page }) => {
+  const seen = [];
+  page.on('request', (r) => { if (!r.url().includes('127.0.0.1:4173')) seen.push(r.url()); });
+  await seed(page);
+  for (const p of ['index', 'dashboard', 'workout', 'progress', 'library', 'kegel', 'checkin', 'settings']) await page.goto(`/${p}.html`);
+  await expect(page.locator('#analytics-desc')).toContainText('question d\'âge');
+  await expect(page.locator('#analytics-switch')).toBeDisabled();
+  await page.locator('#analytics-age-adult').check();
+  await expect(page.locator('#analytics-switch')).toBeEnabled();
+  await expect(page.locator('#analytics-switch')).not.toBeChecked();
+  await page.waitForTimeout(400);
+  expect(seen).toEqual([]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hfc_analytics')))).toEqual({ age: 'adult', consent: false });
+  expect(await page.evaluate(() => localStorage.getItem('hfc_analytics_queue'))).toBeNull();
 });
 
 test('collecteur présent mais pas de consentement : zéro requête, zéro identifiant sur toutes les pages', async ({ page }) => {
@@ -172,7 +188,7 @@ test('hors ligne : événements gardés en file, envoyés au retour du réseau, 
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => collector.events().map((e) => e.ev)).toEqual(['daily']);
-  expect(await page.evaluate(() => localStorage.getItem('hfc_analytics_queue'))).toBe('[]');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('hfc_analytics_queue'))).toBe('[]'); // la file est vidée après la réponse
   await collector.close();
 });
 
