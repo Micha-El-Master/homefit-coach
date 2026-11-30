@@ -81,6 +81,7 @@
     <div class="center-col">
       <p style="color:var(--text-muted); margin-bottom:0;">Prochain :</p>
       <p style="font-weight:700; font-size:18px; margin-top:2px;" id="rest-next-name"></p>
+      <p style="font-size:13px; color:var(--text-muted); margin:6px 0 0;" id="rest-prep-hint">Installe-toi dès maintenant pour le prochain exercice.</p>
       <div class="timer-circle" id="rest-timer">00:45</div>
       <button class="btn btn-secondary" id="skip-rest-btn" style="max-width:220px;">Passer le repos</button>
       <button type="button" class="btn btn-outline safety-btn" id="safety-btn-rest">🛑 Douleur ou malaise</button>
@@ -102,6 +103,8 @@
     <div class="center-col">
       <div id="work-illustration"></div>
       <div class="timer-circle" id="work-timer" style="display:none;">00:30</div>
+      <p class="phase-caption" id="work-phase-caption" role="status" aria-live="polite" style="display:none;"></p>
+      <button class="btn btn-primary" id="work-start-btn" style="display:none; max-width:280px;">▶ Commencer maintenant</button>
       <div class="stepper" id="reps-stepper" style="display:none;">
         <span class="stepper-label" id="reps-label">Répétitions faites</span>
         <div class="stepper-controls">
@@ -678,37 +681,114 @@
 
     if (activeTimer) activeTimer.cancel();
 
+    const captionEl = document.getElementById('work-phase-caption');
+    const startBtn = document.getElementById('work-start-btn');
+    startBtn.style.display = 'none';
+    captionEl.style.display = 'none';
+    timerEl.classList.remove('is-prep', 'urgent');
+
     if (ex.holdSeconds) {
-      targetEl.textContent = `Maintiens ${ex.holdSeconds} secondes`;
+      // Tout exercice minuté (maintien, échauffement, étirement, récupération) passe par ici : même préparation pour tous.
       timerEl.style.display = 'flex';
       doneBtn.style.display = 'none';
       document.getElementById('reps-stepper').style.display = 'none';
       timerEl.textContent = formatTime(ex.holdSeconds);
-      if (!silent) speak(`${data.name}. ${ex.holdSeconds} secondes.`);
-      let remaining = ex.holdSeconds;
-      if (restoredTimerState && restoredTimerState.type === 'hold') {
-        remaining = restoredTimerState.paused
-          ? restoredTimerState.remaining
-          : Math.max(0, Math.ceil((restoredTimerState.deadline - Date.now()) / 1000));
-      }
+      const prep = getPrepSeconds();
+
+      // Phase de maintien : le minuteur de l'exercice (inchangé). Rien n'est compté pendant la préparation.
+      const startHold = (remaining) => {
+        timerEl.classList.remove('is-prep', 'urgent');
+        startBtn.style.display = 'none';
+        targetEl.textContent = `Maintiens ${ex.holdSeconds} secondes`;
+        captionEl.style.display = '';
+        captionEl.textContent = 'Tiens la position';
+        timerEl.textContent = formatTime(remaining);
+        activeTimer = createCountdown(remaining, {
+          onTick: (left) => {
+            timerEl.textContent = formatTime(Math.max(0, left));
+            timerEl.classList.toggle('urgent', left <= 3 && left > 0);
+          },
+          onComplete: () => {
+            if (!step.phase) {
+              exerciseTally[ex.id] += ex.holdSeconds;
+              (setLog[ex.id] = setLog[ex.id] || []).push(ex.holdSeconds);
+            }
+            queueIndex++;
+            runStep();
+          },
+        });
+        activeTimer.timerType = 'hold';
+        activeTimer.start();
+        persistProgress();
+      };
+
+      // Phase de préparation : compte à rebours (ou attente du signal en mode manuel), puis « Go ».
+      const startPrep = (seconds) => {
+        timerEl.classList.add('is-prep');
+        targetEl.textContent = `Prépare-toi, puis ${ex.holdSeconds} secondes`;
+        captionEl.style.display = '';
+        captionEl.textContent = 'Préparation : mets-toi en position';
+        startBtn.style.display = 'flex';
+        startBtn.textContent = '▶ Commencer maintenant';
+        const go = () => {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(200);
+          speak('Go');
+          startHold(ex.holdSeconds);
+        };
+        activeTimer = createCountdown(seconds, {
+          onTick: (left) => {
+            timerEl.textContent = formatTime(Math.max(0, left));
+            timerEl.classList.toggle('urgent', left <= 3 && left > 0);
+          },
+          onComplete: go,
+        });
+        activeTimer.timerType = 'prep';
+        activeTimer.start();
+        startBtn.onclick = () => {
+          if (activeTimer) activeTimer.cancel();
+          go();
+        };
+        persistProgress();
+      };
+
+      const startManual = () => {
+        timerEl.classList.add('is-prep');
+        timerEl.textContent = formatTime(ex.holdSeconds);
+        targetEl.textContent = `Mets-toi en position, puis ${ex.holdSeconds} secondes`;
+        captionEl.style.display = '';
+        captionEl.textContent = 'Le minuteur attend ton signal';
+        startBtn.style.display = 'flex';
+        startBtn.textContent = '▶ Je suis en position';
+        startBtn.onclick = () => {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(200);
+          speak('Go');
+          startHold(ex.holdSeconds);
+        };
+        persistProgress();
+      };
+
+      const restored = restoredTimerState;
       restoredTimerState = null;
-      activeTimer = createCountdown(remaining, {
-        onTick: (remaining) => {
-          timerEl.textContent = formatTime(Math.max(0, remaining));
-          timerEl.classList.toggle('urgent', remaining <= 3 && remaining > 0);
-        },
-        onComplete: () => {
-          if (!step.phase) {
-            exerciseTally[ex.id] += ex.holdSeconds;
-            (setLog[ex.id] = setLog[ex.id] || []).push(ex.holdSeconds);
-          }
-          queueIndex++;
-          runStep();
-        },
-      });
-      activeTimer.timerType = 'hold';
-      activeTimer.start();
-      persistProgress();
+      const restoredLeft = restored && !restored.completed
+        ? (restored.paused ? restored.remaining : Math.max(0, Math.ceil((restored.deadline - Date.now()) / 1000)))
+        : null;
+      if (restored && restored.type === 'hold' && restoredLeft !== null) {
+        // Reprise d'un maintien déjà commencé : aucune nouvelle préparation.
+        if (!silent) speak(`${data.name}. ${ex.holdSeconds} secondes.`);
+        startHold(restoredLeft);
+      } else if (restored && restored.type === 'prep' && restoredLeft !== null && prep !== 0 && prep !== 'manual') {
+        startPrep(restoredLeft);
+      } else if (prep === 0) {
+        if (!silent) speak(`${data.name}. ${ex.holdSeconds} secondes.`);
+        startHold(ex.holdSeconds);
+      } else if (prep === 'manual') {
+        if (!silent) speak(`${data.name}. ${ex.holdSeconds} secondes. Dis-moi quand tu es en position.`);
+        startManual();
+      } else {
+        // L'annonce vocale se fait PENDANT la préparation : elle ne grignote plus le temps de l'exercice.
+        if (!silent) speak(`Prépare-toi. ${data.name}. ${ex.holdSeconds} secondes.`);
+        startPrep(prep);
+      }
     } else {
       const reps = ex.perLeg ? `${ex.reps} répétitions / jambe` : `${ex.reps} répétitions`;
       targetEl.textContent = reps;

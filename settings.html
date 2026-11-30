@@ -122,6 +122,17 @@
     </div>
     <div class="settings-row">
       <div>
+        <div class="row-label" id="prep-label">Préparation avant un exercice minuté</div>
+        <div class="row-desc">Temps pour te mettre en position avant que le minuteur démarre (maintiens, échauffements, étirements). « Manuelle » : le minuteur attend ton signal.</div>
+      </div>
+      <select class="form-select" id="prep-seconds" aria-labelledby="prep-label" style="width:130px;">
+        <option value="0">Aucune</option><option value="3">3 s</option>
+        <option value="5">5 s</option><option value="10">10 s</option>
+        <option value="manual">Manuelle</option>
+      </select>
+    </div>
+    <div class="settings-row">
+      <div>
         <div class="row-label" id="voice-label">Coach vocal</div>
         <div class="row-desc">Annonce les exercices et les repos à voix haute</div>
       </div>
@@ -248,6 +259,8 @@
   const restSeconds = document.getElementById('rest-seconds');
   const voiceSwitch = document.getElementById('voice-switch');
   restSeconds.value = String(settings.restSeconds);
+  const prepSelect = document.getElementById('prep-seconds');
+  prepSelect.value = String(settings.prepSeconds);
   voiceSwitch.checked = settings.voice;
 
   const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -280,6 +293,7 @@
   });
   renderDays();
   restSeconds.addEventListener('change', () => saveSettings({ ...getSettings(), restSeconds: Number(restSeconds.value) }));
+  prepSelect.addEventListener('change', () => saveSettings({ ...getSettings(), prepSeconds: prepSelect.value === 'manual' ? 'manual' : Number(prepSelect.value) }));
   voiceSwitch.addEventListener('change', () => {
     saveSettings({ ...getSettings(), voice: voiceSwitch.checked });
     if (voiceSwitch.checked) speak('Coach vocal activé');

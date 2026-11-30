@@ -77,3 +77,7 @@ Check-in facultatif de quatre indicateurs (sommeil, énergie, courbatures, stres
 ## Statistiques d'utilisation (facultatif)
 
 Client Analytics minimal, **refusé par défaut** : aucun envoi sans l'accord explicite d'un adulte (Réglages). Collecteur privé (Cloudflare Worker + D1, dépôt séparé). Détails et contrat : [docs/analytics.md](docs/analytics.md).
+
+## Préparation avant un exercice minuté
+
+Avant tout exercice sous minuteur (maintiens, **échauffements**, **étirements**, récupération), l'écran de séance laisse le temps de se mettre en position : compte à rebours « Préparation » de **5 secondes par défaut** (bips à 3, 2, 1 puis « Go » et vibration), bouton « Commencer maintenant », annonce vocale pendant la préparation. Réglable dans Réglages → Entraînement : aucune, 3, 5, 10 secondes ou **manuelle** (le minuteur attend « Je suis en position »). Rien n'est compté pendant la préparation ; la pause « Douleur ou malaise » l'arrête comme le reste, et une séance rechargée reprend la préparation ou le maintien là où elle était. Kegel et le test de niveau ne sont pas concernés.

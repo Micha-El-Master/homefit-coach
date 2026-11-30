@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "generation": "g-438b1e312d3cec38",
+  "generation": "g-12b7ea2fba596242",
   "safetyPolicyVersion": 1,
   "resources": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "url": "css/style.css",
-      "hash": "4f871cc12d89752837698dbd3984a88614b2db512faa93165ca0453bae99ebe2"
+      "hash": "3481665720c32a4993cff96b26af7c56d590834486badb0081621051eea2e50a"
     },
     {
       "url": "dashboard.html",
@@ -369,7 +369,7 @@
     },
     {
       "url": "js/storage.js",
-      "hash": "3f09ca6242d63fbf91d958d3f081c83ad59a3e9225b2b9c6a09e71bc431c6d18"
+      "hash": "135ffcf3e1c9896c7f94dd04fbf3526dcbbfc3e3b3ab64c462a4d30804dd20a7"
     },
     {
       "url": "js/timer.js",
@@ -409,7 +409,7 @@
     },
     {
       "url": "settings.html",
-      "hash": "624eaee4d3a43a3d0711a8930e188797018236634074322277906a03eae893c1"
+      "hash": "52365434b7cd42ddbf6fcb8ae980549024663073f3e792094a127e2ff909b134"
     },
     {
       "url": "test.html",
@@ -417,7 +417,7 @@
     },
     {
       "url": "workout.html",
-      "hash": "fd4287dc79abd349c600117932ba6e02421db3b4e7b6860edab8c583c11b63c6"
+      "hash": "9e66085f9f4d43f308f5baccd2c9e15540e352669f0dece70d862ea8e24e3410"
     }
   ]
 }

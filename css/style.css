@@ -715,6 +715,18 @@ button { font-family: inherit; }
 }
 .flash { animation: flashScale 0.35s ease; }
 
+.timer-circle.is-prep {
+  border-style: dashed;
+  border-top-color: var(--text-muted);
+}
+.phase-caption {
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin: -8px 0 12px;
+  min-height: 1.4em;
+}
 .timer-circle.urgent {
   border-top-color: var(--danger);
   animation: pulseRing 0.6s ease-in-out infinite;
