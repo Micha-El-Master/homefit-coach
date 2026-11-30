@@ -107,6 +107,8 @@ const PHOTO_EXERCISES = new Set([
   'pompes', 'dips-chaise', 'extension-triceps', 'elevations-laterales', 'squat', 'fentes',
   'pont-fessier', 'crunch', 'superman', 'curl-biceps', 'mountain-climbers', 'squat-jump', 'planche',
   'pike-pushup', 'mollets', 'rowing-serviette', 'tirage-elastique', 'star-jump', 'gainage-dorsal', 'burpees',
+  // Échauffements et étirements dont l'image correspond exactement à la consigne affichée.
+  'rotations-bras', 'etirement-epaules', 'posture-enfant',
 ]);
 
 // Le gainage dorsal est la position « superman » tenue : mêmes photos.
@@ -123,12 +125,81 @@ const PHOTO_CREDITS = {
 };
 const DEFAULT_PHOTO_CREDIT = 'Images : free-exercise-db (domaine public)';
 
+// ── Illustrations dessinées pour l'application (aucune photo, aucun droit d'auteur tiers) ──
+// Exercices d'échauffement et d'étirement sans photo libre correspondant à la consigne affichée : chacun est dessiné en DEUX positions
+// (comme les photos, elles alternent), d'après sa consigne. Chaque dessin est une figure en traits (couleur de l'application) avec, si
+// besoin, un accessoire (sol, mur) en gris. Texte alternatif décrivant les deux positions.
+const DRAW_FLOOR = '<path class="dr-prop" d="M12 168 H228"/>';
+const DRAW_WALL = '<path class="dr-prop dr-wall" d="M44 12 V168"/><path class="dr-prop dr-hatch" d="M44 30 L30 44 M44 62 L30 76 M44 94 L30 108 M44 126 L30 140"/>';
+function drawSvg(head, paths, props = DRAW_FLOOR) {
+  const lines = paths.map((d) => `<path class="dr-body" d="${d}"/>`).join('');
+  return `<svg viewBox="0 0 240 180" aria-hidden="true" focusable="false">${props}<circle class="dr-head" cx="${head[0]}" cy="${head[1]}" r="12"/>${lines}</svg>`;
+}
+// Cercle pointillé autour du bassin (flèche à droite) : le bassin dessine un grand cercle.
+const DRAW_HIP_ARROW = (cx) => `<ellipse class="dr-prop dr-dash" cx="${cx}" cy="100" rx="46" ry="14"/><path class="dr-prop" d="M${cx + 38} 92 L${cx + 46} 100 L${cx + 36} 106"/>`;
+
+const DRAWN_EXERCISES = {
+  'genoux-hauts': {
+    label: 'Montées de genoux : à gauche, un genou monté à hauteur de hanche, bras opposé vers l’avant ; à droite, le pied revient au sol et les bras s’inversent.',
+    frames: [
+      drawSvg([120, 26], ['M120 40 L120 96', 'M120 96 L118 166', 'M120 96 L156 98 L152 138', 'M120 54 L144 70 L160 56', 'M120 54 L100 72 L92 92']),
+      drawSvg([120, 26], ['M120 40 L120 96', 'M120 96 L112 166', 'M120 96 L134 160', 'M120 54 L100 70 L90 54', 'M120 54 L142 74 L152 94']),
+    ],
+  },
+  'jumping-jacks': {
+    label: 'Jumping jacks : à gauche, debout pieds joints et bras le long du corps ; à droite, saut en écartant les jambes et en levant les bras.',
+    frames: [
+      drawSvg([120, 28], ['M120 42 L120 96', 'M120 96 L112 166', 'M120 96 L128 166', 'M120 56 L102 98', 'M120 56 L138 98']),
+      drawSvg([120, 20], ['M120 34 L120 88', 'M120 88 L84 156', 'M120 88 L156 156', 'M120 48 L82 12', 'M120 48 L158 12']),
+    ],
+  },
+  'rotations-hanches': {
+    label: 'Rotations des hanches : pieds largeur des épaules, mains sur les hanches ; le bassin dessine un grand cercle, ici poussé vers la gauche puis vers la droite.',
+    frames: [
+      // Bassin à gauche, buste du côté opposé ; mains sur les hanches (coudes écartés).
+      drawSvg([126, 28], ['M124 42 L112 96', 'M112 96 L92 166', 'M112 96 L148 166', 'M124 56 L92 72 L100 96', 'M124 56 L156 72 L124 96'], DRAW_FLOOR + DRAW_HIP_ARROW(112)),
+      drawSvg([114, 28], ['M116 42 L128 96', 'M128 96 L92 166', 'M128 96 L148 166', 'M116 56 L84 72 L116 96', 'M116 56 L148 72 L140 96'], DRAW_FLOOR + DRAW_HIP_ARROW(128)),
+    ],
+  },
+  'etirement-quadriceps': {
+    label: 'Étirement des cuisses : debout, une main appuyée au mur, l’autre attrape la cheville ; le talon se rapproche de la fesse, genoux proches.',
+    frames: [
+      drawSvg([132, 26], ['M132 40 L132 96', 'M132 96 L130 132 L128 166', 'M132 96 L136 134 L164 116', 'M132 54 L154 82 L164 116', 'M132 54 L88 58 L48 58'], DRAW_FLOOR + DRAW_WALL),
+      drawSvg([132, 26], ['M132 40 L132 96', 'M132 96 L130 132 L128 166', 'M132 96 L136 134 L152 104', 'M132 54 L148 80 L152 104', 'M132 54 L88 58 L48 58'], DRAW_FLOOR + DRAW_WALL),
+    ],
+  },
+  'etirement-ischios': {
+    label: 'Étirement arrière de cuisse : debout, un talon posé devant, jambe tendue ; le buste se penche en avant, dos droit, les mains descendent vers la jambe.',
+    frames: [
+      drawSvg([140, 50], ['M100 100 L128 62', 'M100 100 L94 132 L92 166', 'M100 100 L172 162 L186 158', 'M126 66 L150 108 L158 142']),
+      drawSvg([150, 66], ['M100 100 L134 74', 'M100 100 L94 132 L92 166', 'M100 100 L172 162 L186 158', 'M132 78 L156 118 L164 152']),
+    ],
+  },
+  'etirement-pectoraux': {
+    label: 'Étirement des pectoraux : l’avant-bras est posé contre un mur, le bras à hauteur d’épaule ; le buste tourne doucement à l’opposé du mur.',
+    frames: [
+      drawSvg([104, 26], ['M104 40 L104 96', 'M104 96 L90 166', 'M104 96 L118 166', 'M104 54 L58 54 L58 24', 'M104 54 L122 80 L120 102'], DRAW_FLOOR + DRAW_WALL),
+      drawSvg([120, 26], ['M120 40 L110 96', 'M110 96 L92 166', 'M110 96 L124 166', 'M118 54 L58 54 L58 24', 'M118 54 L150 62 L176 56'], DRAW_FLOOR + DRAW_WALL),
+    ],
+  },
+};
+
+// Deux positions en alternance (comme les photos). Sans animation, les deux sont côte à côte (voir la feuille de style).
+function renderDrawnMedia(id) {
+  const d = DRAWN_EXERCISES[id];
+  return `<div class="exo-drawn" role="img" aria-label="${d.label}"><div class="frame">${d.frames[0]}</div><div class="frame alt">${d.frames[1]}</div></div>`;
+}
+function renderDrawnThumb(id) {
+  return `<div class="lib-thumb-drawn" aria-hidden="true">${DRAWN_EXERCISES[id].frames[0]}</div>`;
+}
+
 function photoCredit(ex) {
   if (!PHOTO_EXERCISES.has(ex.id)) return '';
   return PHOTO_CREDITS[ex.id] || DEFAULT_PHOTO_CREDIT;
 }
 
 function renderExerciseMedia(ex) {
+  if (DRAWN_EXERCISES[ex.id]) return renderDrawnMedia(ex.id);
   if (!PHOTO_EXERCISES.has(ex.id)) return renderIllustration(ex.pose);
   const photo = PHOTO_ALIAS[ex.id] || ex.id;
   const frames = PHOTO_FRAMES[ex.id] || 2;
