@@ -65,25 +65,21 @@ l'identifiant de génération ou les constantes de `sw.js` sont incohérents, `S
 une page référence un fichier absent ou non précaché, les scripts de sécurité sont dans le désordre, une page qui démarre une activité n'embarque pas le moteur, `sw.js` redevient une seconde source de vérité.
 Chaque défaut est couvert par un test de mutation (`tests/sw-ci.test.js`).
 
-### Porte médicale de production
-`npm run release:gate:production` **échoue tant qu'un paramètre de sécurité n'est pas validé** : voir « 5. Processus de validation médicale avant mise en production » dans `docs/safety-policy-provisional.md`
-(12 paramètres, 31 classifications d'intensité, 2 classifications d'activités ; « validé » = `status`, `validatedBy` et `validatedOn`). Aucune validation médicale n'est simulée.
+### Porte de sécurité de production
+`npm run release:gate:production` **échoue tant qu'un élément de sécurité n'est pas validé** : voir « 5. Porte de production » dans `docs/safety-policy-provisional.md`
+(12 paramètres, 31 classifications d'intensité, 2 classifications d'activités ; « validé » = `status`, `validatedBy`, `validatedOn`, `validatorRole` et `validationBasis`).
+Depuis la décision de produit du 2026-12-01, les 45 éléments sont validés par le propriétaire d'après les référentiels internationaux (ACSM, OMS, PAR-Q+ / ePARmed-X+,
+Compendium 2024) : la porte est **verte**. Le rapport dit toujours **qui** a validé (propriétaire ou professionnel) et affiche la supervision professionnelle (santé, sport)
+encore en attente, **sans la bloquer**. Aucune validation ni supervision n'est simulée : retirer un seul champ de validation referme la porte (testé).
 Le travail `production-gate` de `.github/workflows/test.yml` s'exécute à **chaque** événement (pull request, push sur `main`, lancement manuel), **sans condition `if` ni dépendance** : un contrôle « ignoré »
-(skipped) compte comme réussi dans les règles de protection de GitHub et serait donc contournable. Il est **rouge tant qu'une validation médicale manque**. `npm test` en local ne passe pas par la porte de production.
+(skipped) compte comme réussi dans les règles de protection de GitHub et serait donc contournable. `npm test` en local ne passe pas par la porte de production.
 
-### Protection de branche (état vérifié et action administrative)
-État constaté le 2026-11-28 avec les outils disponibles (lecture seule) : la branche `main` est signalée **`protected: false`** ; les workflows actifs sont « Tests » (`.github/workflows/test.yml`) et
-**`pages-build-deployment`**, le déploiement GitHub Pages **depuis une branche**, qui se déclenche par un push sur la branche de publication, **indépendamment** du workflow « Tests ». Conséquence : tant que `main` n'est
-pas protégée, la porte ne peut **pas** empêcher un push sur `main` (donc un déploiement). Je n'ai pas pu lire la source de publication de Pages ni les « rulesets » : ces points sont à confirmer par un administrateur.
-
-À configurer par un administrateur du dépôt (je ne modifie aucun réglage) :
-1. GitHub → dépôt → **Settings → Rules → Rulesets → New branch ruleset** (ou **Settings → Branches → Add branch protection rule**) ciblant `main`.
-2. Cocher **Require a pull request before merging** et **Require status checks to pass** ; ajouter les contrôles **`production-gate`**, `test` et `browser`
-   (un contrôle n'est proposable qu'après sa première exécution : ouvrir une pull request vers `main` d'abord).
-3. Cocher **Do not allow bypassing** (inclure les administrateurs) et **Restrict pushes** : sans cela un push direct contourne la porte.
-4. Vérifier dans **Settings → Pages** que la source de publication est bien `main` (ou la branche protégée).
-Résultat attendu : une pull request vers `main` ne peut pas être fusionnée tant que `production-gate` est rouge, c'est-à-dire tant que des validations médicales manquent ; `main`, donc le site publié, reste à l'état précédent.
-Effet à connaître : tant que les validations manquent, **toute** fusion vers `main` est bloquée, correctifs techniques compris. Tant que ces réglages ne sont pas faits, la protection n'est **pas** active.
+### Protection de branche (état vérifié)
+État constaté le 2026-12-01 par l'API GitHub : la branche `main` est **protégée** : pull request obligatoire (0 approbation, le dépôt n'a qu'un administrateur), contrôles obligatoires
+**`test`** et **`browser`** (**Require status checks** ; un contrôle n'est proposable qu'après sa première exécution), résolution des conversations, **Do not allow bypassing**
+(administrateurs inclus), ni force push ni suppression.
+`production-gate` n'est **pas** un contrôle obligatoire, volontairement : il est vert aujourd'hui, mais l'exiger ferait dépendre tout correctif technique de l'état des validations de sécurité.
+La publication reste assurée par le workflow `pages-build-deployment` (GitHub Pages depuis `main`) ; l'environnement de test (`docs/environments.md`) permet d'essayer une modification avant la production.
 
 ## Limites connues
 - Un navigateur sans Service Worker (ou un premier chargement non contrôlé) n'a pas de marque `?g=` : la cohérence des composants est alors vérifiée par le moteur (`components-inconsistent`) ; le contrôle de génération est inactif.

@@ -174,7 +174,7 @@ test('bouton douleur ou malaise : « tout va bien » reprend la séance', async 
 
 test('bouton douleur ou malaise : un symptôme arrête la séance et la supprime de la reprise', async ({ page }) => {
   await startSessionAndOpenSafety(page);
-  await page.locator('.safety-signal', { hasText: 'Vertige' }).click();
+  await page.locator('.safety-signal', { hasText: 'nausée' }).click(); // « Malaise ou nausée » : non urgent (le vertige est urgent depuis la règle A10)
   await expect(page.locator('#safety-message')).toContainText('Arrête l’effort');
   await expect(page.locator('#safety-emergency')).toBeHidden();
   await expect(page.locator('#safety-later')).toBeVisible();

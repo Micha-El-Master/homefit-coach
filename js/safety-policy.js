@@ -4,11 +4,13 @@
 // (via deriveSafetyState) et le registre d'intensité (safety-intensity.js). Il est recalculé à CHAQUE action sensible :
 // ne jamais conserver une ancienne décision.
 //
-// TRANSPARENCE MÉDICALE : les règles ci-dessous sont des garde-fous PROVISOIRES de produit, validés par le fondateur.
-// Ce ne sont ni des recommandations médicales ni des règles validées par un professionnel. Chaque paramètre non validé est
-// déclaré dans SAFETY_POLICY_PARAMETERS et listé dans `pendingValidation` des résultats. Rien ici ne diagnostique, ne
-// déduit qu'une personne est médicalement apte, ne fixe un délai de reprise, une fréquence cardiaque, une limite de volume
-// médicale ni un numéro d'urgence.
+// FONDEMENT ET TRANSPARENCE : les règles ci-dessous s'appuient sur les recommandations d'institutions internationales de médecine du sport et
+// de santé publique (ACSM, OMS 2020, PAR-Q+ / ePARmed-X+ 2025, Compendium of Physical Activities 2024) ; la base de chaque règle est
+// consignée dans `validationBasis`. Elles ont été arrêtées par le propriétaire de l'application (décision de produit du 2026-12-01).
+// Elles n'ont PAS encore été relues par un professionnel de santé ni du sport : cette supervision est prévue et ses champs existent
+// (`professionalReview`), en attente. Ce ne sont ni des recommandations médicales individuelles, ni un diagnostic, ni une certification.
+// Rien ici ne diagnostique, ne déduit qu'une personne est médicalement apte, ne fixe un délai de reprise, une fréquence cardiaque, une
+// limite de volume médicale ni un numéro d'urgence.
 
 const SAFETY_POLICY_VERSION = 1;
 
@@ -47,18 +49,22 @@ const SAFETY_KNOWN_ADAPTATIONS = ['reduce-sets', 'light', 'shorter-rest', 'no-eq
 //   physical:false : aucune activité physique (suivi de l'hydratation) : jamais restreinte par la politique ;
 //   physical:true  : activité physique : elle ne contourne jamais une interdiction d'entraînement, demande la confirmation
 //                    de compréhension comme une séance, et respecte le plafond d'intensité (« unknown » compte comme « high »).
-// Provisoire : aucune de ces classifications n'est validée (voir `activity-classification`).
+// Classements validés par le propriétaire d'après les référentiels (supervision professionnelle en attente).
 const SAFETY_ACTIVITIES = {
   hydration: {
     physical: false,
-    status: 'provisional',
-    basis: 'Suivi de la consommation d’eau : aucune activité physique.',
+    decision: 'confirmed',
+    ...SAFETY_OWNER_VALIDATION,
+    basis: 'Suivi de la consommation d’eau : mesure comportementale passive sans dépense énergétique (< 1,5 MET, Compendium 2024) : aucune activité physique.',
+    professionalReview: SAFETY_REVIEW_BOTH,
   },
   kegel: {
     physical: true,
-    intensity: 'unknown',
-    status: 'provisional',
-    basis: 'Routine guidée de contractions musculaires : activité physique. Intensité non classée (aucune donnée existante) : traitée comme haute intensité sous restriction.',
+    intensity: 'low',
+    decision: 'modified',
+    ...SAFETY_OWNER_VALIDATION,
+    basis: 'Routine guidée de contractions des muscles du plancher pelvien : ~1,5–1,8 METs, sans contrainte cardio-respiratoire (MedlinePlus NIH ; Cleveland Clinic ; Compendium 2024). Classée intensité faible ; mêmes garde-fous qu’une séance (fermée si l’entraînement est bloqué, confirmation requise sous « caution »). Consigne : respiration fluide et relâchement complet entre les contractions.',
+    professionalReview: SAFETY_REVIEW_BOTH,
   },
 };
 
@@ -67,55 +73,69 @@ const SAFETY_ACTIVITIES = {
 const SAFETY_ACK_TEXT = 'HomeFit adapte ses séances à partir des informations que tu choisis de communiquer. Si tu ne renseignes pas tes précautions, l’application ne peut pas vérifier que les exercices te conviennent. Tu peux compléter ton questionnaire dans les réglages à tout moment.';
 const SAFETY_ACK_BUTTON_LABEL = 'J’ai compris, continuer';
 
-// Paramètres provisoires. `needs` : qui doit valider. `question` : repère du questionnaire de validation (M1 à M9).
+// Paramètres de la politique, validés par le propriétaire (décision `decision` : confirmed = confirmée, modified = modifiée).
+// `needs` : qui doit superviser ensuite. `professionalReview` : supervision professionnelle (santé / sport), en attente.
+// `question` : repère du questionnaire de validation (M1 à M9).
 const SAFETY_POLICY_PARAMETERS = {
   'caution-tier': {
-    rule: 'Questionnaire non renseigné ou refusé : niveau « caution », confirmation avant toute séance, aucune augmentation.',
-    status: 'provisional', needs: 'produit + médical', question: 'M9',
+    rule: 'Questionnaire non renseigné ou refusé : niveau « caution », confirmation avant toute séance, aucune augmentation, et intensité maximale « moderate » (aucun exercice pliométrique ni à fort impact).',
+    decision: 'modified', ...SAFETY_OWNER_VALIDATION,
+    needs: 'produit + médical', question: 'M9', professionalReview: SAFETY_REVIEW_HEALTH,
   },
   'acknowledgement-content': {
-    rule: 'Texte et déclenchement de la confirmation « J’ai compris, continuer ».',
-    status: 'provisional', needs: 'médical', question: 'M9',
+    rule: 'Texte et déclenchement de la confirmation « J’ai compris, continuer » : texte inchangé, redemandée à la réinitialisation de la progression et après plus de 30 jours sans activité.',
+    decision: 'modified', ...SAFETY_OWNER_VALIDATION,
+    needs: 'médical', question: 'M9', professionalReview: SAFETY_REVIEW_HEALTH,
   },
   'restricted-progression': {
     rule: 'Situations physiques déclarées : filtre d’exercices existant, aucune augmentation de charge, niveau plafonné à la séance de base.',
-    status: 'provisional', needs: 'sport + médical', question: 'M6',
+    decision: 'confirmed', ...SAFETY_OWNER_VALIDATION,
+    needs: 'sport + médical', question: 'M6', professionalReview: SAFETY_REVIEW_BOTH,
   },
   'volume-cap': {
     rule: 'Plafond de volume = séance de base (facteur 1,0) dès que le niveau n’est pas « clear ».',
-    status: 'provisional', needs: 'sport + médical', question: 'M6',
+    decision: 'confirmed', ...SAFETY_OWNER_VALIDATION,
+    needs: 'sport + médical', question: 'M6', professionalReview: SAFETY_REVIEW_BOTH,
   },
   'professional-advice-limits': {
-    rule: 'Avis professionnel : aucune haute intensité (plafond « moderate », « unknown » traité comme « high »). Les consignes exactes du professionnel ne sont pas connues.',
-    status: 'provisional', needs: 'médical', question: 'M4',
+    rule: 'Avis professionnel : aucune intensité supérieure à « low » (moins de 3 METs ; « unknown » traité comme « high »). Les consignes exactes du professionnel ne sont pas connues.',
+    decision: 'confirmed', ...SAFETY_OWNER_VALIDATION,
+    needs: 'médical', question: 'M4', professionalReview: SAFETY_REVIEW_HEALTH,
   },
   'intensity-classification': {
-    rule: 'Classification d’intensité des exercices (registre safety-intensity.js) : aucune n’est validée.',
-    status: 'provisional', needs: 'sport + médical', question: 'M5',
+    rule: 'Classification d’intensité des exercices (registre safety-intensity.js) : fondée sur les METs du Compendium 2024 (faible < 3,0 ; modérée 3,0 à 5,9 ; élevée ≥ 6,0).',
+    decision: 'confirmed', ...SAFETY_OWNER_VALIDATION,
+    needs: 'sport + médical', question: 'M5', professionalReview: SAFETY_REVIEW_BOTH,
   },
   'chest-blocks-training': {
     rule: 'Symptômes thoraciques déclarés (nouveaux, inexpliqués, non précisés ou évalués) : aucun entraînement, aucune reprise.',
-    status: 'provisional', needs: 'médical', question: 'M1',
+    decision: 'confirmed', ...SAFETY_OWNER_VALIDATION,
+    needs: 'médical', question: 'M1', professionalReview: SAFETY_REVIEW_HEALTH,
   },
   'chest-context-policy': {
-    rule: 'Contexte « evaluated » : n’est PAS une autorisation de reprendre ; traité comme les autres contextes tant qu’aucune règle n’est validée.',
-    status: 'provisional', needs: 'médical', question: 'M1/M3',
+    rule: 'Contexte « evaluated » : n’est PAS une autorisation de reprendre ; le blocage reste en place tant que la personne n’a pas mis à jour son questionnaire après un accord médical.',
+    decision: 'confirmed', ...SAFETY_OWNER_VALIDATION,
+    needs: 'médical', question: 'M1/M3', professionalReview: SAFETY_REVIEW_HEALTH,
   },
   'recovery-after-chest': {
     rule: 'Aucune séance de récupération proposée en cas de symptômes thoraciques déclarés.',
-    status: 'provisional', needs: 'médical', question: 'M2',
+    decision: 'confirmed', ...SAFETY_OWNER_VALIDATION,
+    needs: 'médical', question: 'M2', professionalReview: SAFETY_REVIEW_HEALTH,
   },
   'urgent-signal-handling': {
-    rule: 'Signal urgent en séance : arrêt immédiat, effacement de la séance en pause, aucune reprise, aucun détail médical conservé.',
-    status: 'provisional', needs: 'médical', question: 'M7',
+    rule: 'Signal urgent en séance (douleur dans la poitrine, grande difficulté à respirer, malaise sévère, vertige ou étourdissement, essoufflement important) : arrêt immédiat, effacement de la séance en pause, aucune reprise, aucun détail médical conservé.',
+    decision: 'modified', ...SAFETY_OWNER_VALIDATION,
+    needs: 'médical', question: 'M7', professionalReview: SAFETY_REVIEW_HEALTH,
   },
   'messages-wording': {
-    rule: 'Formulation des messages affichés à l’utilisateur.',
-    status: 'provisional', needs: 'médical', question: 'M7/M8',
+    rule: 'Formulation des messages affichés à l’utilisateur ; le message sur les symptômes thoraciques commence par l’ordre d’arrêt immédiat.',
+    decision: 'modified', ...SAFETY_OWNER_VALIDATION,
+    needs: 'médical', question: 'M7/M8', professionalReview: SAFETY_REVIEW_HEALTH,
   },
   'activity-classification': {
-    rule: 'Activités annexes : l’hydratation n’est pas une activité physique (jamais restreinte) ; le Kegel en est une (même interdiction qu’une séance, confirmation requise, intensité non classée donc traitée comme haute).',
-    status: 'provisional', needs: 'sport + médical', question: 'M2/M5',
+    rule: 'Activités annexes : l’hydratation n’est pas une activité physique (jamais restreinte) ; le Kegel en est une, d’intensité « low » (même interdiction qu’une séance, confirmation requise).',
+    decision: 'modified', ...SAFETY_OWNER_VALIDATION,
+    needs: 'sport + médical', question: 'M2/M5', professionalReview: SAFETY_REVIEW_BOTH,
   },
 };
 
@@ -148,13 +168,32 @@ const SAFETY_POLICY_MESSAGES = {
   },
   'chest-blocked': {
     severity: 'warning',
-    text: 'Tu as indiqué des symptômes thoraciques ou une difficulté respiratoire inhabituelle. Par prudence, HomeFit ne propose aucun entraînement pour le moment. Demande une évaluation à un professionnel de santé avant de reprendre une activité physique. Si les symptômes sont graves ou persistent, contacte les services d’urgence locaux.',
+    text: 'Arrête immédiatement toute activité physique et repose-toi. Tu as indiqué des symptômes thoraciques ou une difficulté respiratoire inhabituelle. Par prudence, HomeFit ne propose aucun entraînement pour le moment. Demande une évaluation à un professionnel de santé avant de reprendre une activité physique. Si les symptômes sont graves ou persistent, contacte les services d’urgence locaux.',
   },
   'chest-evaluated-unvalidated': {
     severity: 'warning',
     text: 'Tu as indiqué que tes symptômes thoraciques ont été évalués. HomeFit ne peut pas vérifier ce que ton professionnel de santé t’autorise : suis ses consignes. Par prudence, aucun entraînement n’est proposé pour le moment.',
   },
 };
+
+// Plafond d'intensité : on ne garde que le plus bas des deux (null = rien n'est autorisé et le reste null).
+function safetyCapIntensity(current, ceiling) {
+  if (current === null || current === undefined) return null;
+  const rank = { low: 1, moderate: 2, high: 3, unknown: 3 };
+  return (rank[ceiling] || 0) < (rank[current] || 0) ? ceiling : current;
+}
+
+// Un élément est validé (par le propriétaire ou un professionnel) s'il porte l'état, le validateur, la date et le rôle.
+function safetyEntryValidated(entry) {
+  return !!entry && entry.status === 'validated' && typeof entry.validatedBy === 'string' && entry.validatedBy.trim() !== ''
+    && typeof entry.validatedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.validatedOn);
+}
+// Supervision professionnelle encore attendue (santé et/ou sport) pour un élément.
+function safetyReviewPending(entry) {
+  const review = entry && entry.professionalReview;
+  if (!review || typeof review !== 'object') return false;
+  return Object.values(review).some((r) => !r || r.status !== 'validated' || !r.by || !r.on);
+}
 
 function safetyTierRank(tier) {
   const index = SAFETY_POLICY_TIERS.indexOf(tier);
@@ -170,11 +209,19 @@ function evaluateSafetyPolicy(profile, context) {
 
   const reasons = [];
   const pendingValidation = [];
+  const pendingReview = [];
   const messages = [];
-  const addPending = (id) => { if (!pendingValidation.includes(id)) pendingValidation.push(id); };
+  // pendingValidation : paramètres qui ont influencé la décision et dont la validation manque (aucun aujourd'hui).
+  // pendingReview : paramètres qui ont influencé la décision et dont la supervision professionnelle est encore attendue.
+  const addPending = (id) => {
+    const parameter = SAFETY_POLICY_PARAMETERS[id];
+    if (!safetyEntryValidated(parameter) && !pendingValidation.includes(id)) pendingValidation.push(id);
+    if (safetyReviewPending(parameter) && !pendingReview.includes(id)) pendingReview.push(id);
+  };
+  const messageStatus = () => (safetyEntryValidated(SAFETY_POLICY_PARAMETERS['messages-wording']) ? 'validated' : 'provisional');
   const addMessage = (id) => {
     if (messages.some((m) => m.id === id)) return;
-    messages.push({ id, severity: SAFETY_POLICY_MESSAGES[id].severity, text: SAFETY_POLICY_MESSAGES[id].text, status: 'provisional' });
+    messages.push({ id, severity: SAFETY_POLICY_MESSAGES[id].severity, text: SAFETY_POLICY_MESSAGES[id].text, status: messageStatus() });
   };
 
   let tier = 'clear';
@@ -198,18 +245,21 @@ function evaluateSafetyPolicy(profile, context) {
   if (state.status === 'unanswered') {
     reasons.push('questionnaire-unanswered');
     raise('caution');
+    maxIntensity = safetyCapIntensity(maxIntensity, 'moderate');
     addMessage('caution-unanswered');
     addPending('caution-tier');
   }
   if (state.declined) {
     reasons.push('questionnaire-declined');
     raise('caution');
+    maxIntensity = safetyCapIntensity(maxIntensity, 'moderate');
     addMessage('caution-declined');
     addPending('caution-tier');
   }
   if (state.ambiguous) {
     reasons.push('data-ambiguous');
     raise('caution');
+    maxIntensity = safetyCapIntensity(maxIntensity, 'moderate');
     addMessage('data-ambiguous');
     addPending('caution-tier');
   }
@@ -222,11 +272,11 @@ function evaluateSafetyPolicy(profile, context) {
     addPending('restricted-progression');
   }
 
-  // F — avis professionnel : aucune haute intensité ; tout exercice non classé compte comme haute intensité.
+  // F — avis professionnel : intensité faible seulement (moins de 3 METs) ; tout exercice non classé compte comme haute intensité.
   if (state.professionalAdvice) {
     reasons.push('professional-advice');
     raise('restricted');
-    maxIntensity = 'moderate';
+    maxIntensity = safetyCapIntensity(maxIntensity, 'low');
     addMessage('professional-advice-restricted');
     addPending('professional-advice-limits');
     addPending('intensity-classification');
@@ -360,10 +410,16 @@ function evaluateSafetyPolicy(profile, context) {
     reasons: reasons.concat(denied.map((code) => `denied:${code}`)),
     messages,
     pendingValidation,
+    pendingReview,
   };
 }
 
-// Paramètres provisoires (pour la documentation et les tests) : tous, tant qu'aucune validation n'a eu lieu.
+// Paramètres non validés (pour la documentation et les tests) : aucun aujourd'hui.
 function listProvisionalSafetyParameters() {
-  return Object.keys(SAFETY_POLICY_PARAMETERS).filter((id) => SAFETY_POLICY_PARAMETERS[id].status !== 'validated');
+  return Object.keys(SAFETY_POLICY_PARAMETERS).filter((id) => !safetyEntryValidated(SAFETY_POLICY_PARAMETERS[id]));
+}
+
+// Paramètres dont la supervision professionnelle (santé / sport) est encore attendue : visible, sans bloquer la production.
+function listPendingProfessionalReview() {
+  return Object.keys(SAFETY_POLICY_PARAMETERS).filter((id) => safetyReviewPending(SAFETY_POLICY_PARAMETERS[id]));
 }

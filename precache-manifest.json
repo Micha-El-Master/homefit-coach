@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "generation": "g-ba39882a5073bd6f",
+  "generation": "g-2bf81c1a122acb97",
   "safetyPolicyVersion": 1,
   "resources": [
     {
       "url": "about.html",
-      "hash": "855b053f99e1289540ad93f0de9ada697b4548270529ea83b0e24ac7445427a0"
+      "hash": "2f063ad50a9ee7b281043554c26a8b98c04e57f868c073f63686c7c1f43ce031"
     },
     {
       "url": "challenges.html",
@@ -345,7 +345,7 @@
     },
     {
       "url": "js/app.js",
-      "hash": "7346b29deb4e88d19c73161d96e1be14e29d1dc9295d07c907f8cc33a1f4c412"
+      "hash": "f7453939f2bf6ea36a3aef3124a296da947585b1af682b6867c8fc45e301b949"
     },
     {
       "url": "js/badges.js",
@@ -381,11 +381,11 @@
     },
     {
       "url": "js/safety-intensity.js",
-      "hash": "16a5832cb4b15b3cd590ee008480335b09dc324e1cfe84a3b2841cae20232964"
+      "hash": "ab5b83309832fd6ff27a06e13b9708443dd66dfd7dd2ac0a73940b33fdb9909e"
     },
     {
       "url": "js/safety-policy.js",
-      "hash": "3a90943c27f4ad20e94b5c551c598495b81711261fb79795ab6667c7c0c38817"
+      "hash": "c212c209909932f1de83ba1d90c8246a4a9c5ba18636341577d50430baa71e05"
     },
     {
       "url": "js/safety-ui.js",
@@ -393,7 +393,7 @@
     },
     {
       "url": "js/safety.js",
-      "hash": "cf654ba283b639af9b04459ae19900b2e9ab44a1af95b5627d4dcb077efb3da7"
+      "hash": "237018760eb03f2f1309034b4e803345b7d6b9a2e0353b318a201d4719876328"
     },
     {
       "url": "js/sharecard.js",
@@ -405,7 +405,7 @@
     },
     {
       "url": "js/storage.js",
-      "hash": "135ffcf3e1c9896c7f94dd04fbf3526dcbbfc3e3b3ab64c462a4d30804dd20a7"
+      "hash": "25198eec914d0efd1bf3ae6903e20ea64e064f544621e2b85c397c08b5c4e243"
     },
     {
       "url": "js/timer.js",
@@ -417,7 +417,7 @@
     },
     {
       "url": "kegel.html",
-      "hash": "a02d12e893f1bcfe87b27a7b7c803e8315ed644faca5da1c7d3b1f2e5ca83057"
+      "hash": "db6bbe1b2eec457d5f6c32b5003e0545f36300784a0314e96555559ed7829583"
     },
     {
       "url": "library.html",
@@ -453,7 +453,7 @@
     },
     {
       "url": "workout.html",
-      "hash": "9e66085f9f4d43f308f5baccd2c9e15540e352669f0dece70d862ea8e24e3410"
+      "hash": "f02a65368d61b738aaef086c2bdb667d06ebbf313b70b503d3049f0b54c9d698"
     }
   ]
 }

@@ -80,6 +80,33 @@ function acknowledgeSafetyNotice(todayIso = todayISO()) {
   return saveProfile(profile);
 }
 
+// Règle de produit validée (A2) : la confirmation « J'ai compris » est redemandée après plus de 30 jours sans activité, et lors de la
+// réinitialisation de la progression. « Activité » = dernière séance, routine Kegel ou récupération enregistrée (à défaut : la date de la
+// confirmation elle-même). Le moteur de politique reste pur : c'est cette fonction (qui connaît la date) qui efface la confirmation périmée.
+const SAFETY_ACK_MAX_INACTIVITY_DAYS = 30;
+
+function lastActivityDateForSafety(ackDate) {
+  const dates = [ackDate];
+  [getSessionLog(), getKegelLog(), getRecoveryLog()].forEach((log) => {
+    log.forEach((entry) => { if (entry && typeof entry.date === 'string' && isIsoDate(entry.date)) dates.push(entry.date); });
+  });
+  return dates.filter((d) => typeof d === 'string' && isIsoDate(d)).sort().pop() || null;
+}
+
+// Efface la confirmation périmée (profil en état « non renseigné » ou « refusé » uniquement). Retourne true si elle a été effacée.
+function expireStaleSafetyAcknowledgement(todayIso = todayISO()) {
+  // Sans les scripts de sécurité (page qui ne les charge pas, ou composant manquant) : rien à faire, jamais d'erreur.
+  if (typeof deriveSafetyState !== 'function' || typeof buildSafetyRecord !== 'function') return false;
+  const profile = getProfile();
+  if (!profile) return false;
+  const state = deriveSafetyState(profile);
+  if ((state.status !== 'unanswered' && !state.declined) || !state.acknowledgedAt) return false;
+  const last = lastActivityDateForSafety(state.acknowledgedAt);
+  if (!last || daysBetween(last, todayIso) <= SAFETY_ACK_MAX_INACTIVITY_DAYS) return false;
+  profile.safety = buildSafetyRecord({ ...state, acknowledgedAt: null });
+  return saveProfile(profile);
+}
+
 function getSessionLog() {
   const log = readJSON(STORAGE_KEYS.SESSIONS, []);
   return Array.isArray(log) ? log : [];
@@ -1273,6 +1300,11 @@ function resetProgression() {
   profile.streakStart = todayISO();
   profile.cycle = 1;
   profile.mode = 'standard';
+  // Règle A2 : la confirmation « J'ai compris » est redemandée après une réinitialisation (questionnaire non renseigné ou refusé).
+  const safetyState = deriveSafetyState(profile);
+  if ((safetyState.status === 'unanswered' || safetyState.declined) && safetyState.acknowledgedAt) {
+    profile.safety = buildSafetyRecord({ ...safetyState, acknowledgedAt: null });
+  }
   if (!saveProfile(profile)) throw new Error('Impossible d’enregistrer le nouveau profil');
 
   const settings = getSettings();

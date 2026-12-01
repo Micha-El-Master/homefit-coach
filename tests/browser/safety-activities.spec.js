@@ -3,6 +3,9 @@
 // Règles provisoires de produit (aucune validation médicale).
 const { test, expect } = require('@playwright/test');
 
+// Confirmation « J'ai compris » donnée aujourd'hui (elle est redemandée après 30 jours sans activité : une date figée finirait par expirer).
+const ACK_TODAY = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
 const DAY = 86400000;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const START_DATE = iso(new Date(Date.now() - DAY));
@@ -11,7 +14,7 @@ const FIXED_START = '2026-10-20';
 
 const S = {
   none: { status: 'none', responded: true, limitations: [], declined: false, answeredAt: '2026-10-01' },
-  unanswered: { status: 'unanswered', responded: false, limitations: [], acknowledgedAt: '2026-10-01' },
+  unanswered: { status: 'unanswered', responded: false, limitations: [], acknowledgedAt: ACK_TODAY() },
   unansweredNoAck: undefined,
   declined: { status: 'declined', responded: true, preferNot: true, limitations: [], declined: true },
   pro: { status: 'declared', responded: true, limitations: ['professional_advice'], declined: false, professionalAdvice: true },
@@ -86,7 +89,7 @@ for (const [name, safety] of [['non renseigné', S.unansweredNoAck], ['refus de 
   });
 }
 
-test('Kegel : « aucune situation » démarre directement ; avis professionnel ferme la routine (intensité non classée)', async ({ page, context }) => {
+test('Kegel : « aucune situation » démarre directement ; avec un avis professionnel il reste accessible (intensité faible, règle C2) ; fermé si symptômes thoraciques', async ({ page, context }) => {
   await seed(page, S.none);
   await page.goto('/kegel.html');
   await page.locator('#start-kegel-btn').click();
@@ -96,9 +99,15 @@ test('Kegel : « aucune situation » démarre directement ; avis professionnel f
   const pro = await context.newPage();
   await seed(pro, S.pro);
   await pro.goto('/kegel.html');
-  await expect(pro.locator('#start-kegel-btn')).toBeDisabled();
-  await expect(pro.locator('#start-kegel-btn')).toHaveText('Routine indisponible avec tes précautions');
-  await expect(pro.locator('#kegel-policy')).toContainText('intensité n’est pas classée');
+  await expect(pro.locator('#start-kegel-btn')).toBeEnabled();
+  await pro.locator('#start-kegel-btn').click();
+  await expect(pro.locator('#view-session')).toBeVisible();
+
+  const chest = await context.newPage();
+  await seed(chest, S.chest);
+  await chest.goto('/kegel.html');
+  await expect(chest.locator('#start-kegel-btn')).toBeDisabled();
+  await expect(chest.locator('#start-kegel-btn')).toHaveText('Activité suspendue par précaution');
 });
 
 test('Kegel : précautions modifiées dans un autre onglet — recalcul au clic, aucune routine lancée', async ({ page, context }) => {

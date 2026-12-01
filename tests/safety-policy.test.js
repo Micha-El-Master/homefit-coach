@@ -130,9 +130,11 @@ test('E. symptômes thoraciques : « blocked » quel que soit le contexte, « ev
     assert.strictEqual(evalP(s, { action: 'resume', exercises: [{ id: 'respiration-profonde' }] }).allowed, false, `${chestContext} : reprise`);
     assert.strictEqual(evalP(s, { action: 'start-recovery' }).allowed, false, `${chestContext} : récupération non proposée`);
     assert.ok(p.messages.some((m) => /^chest-/.test(m.id)), chestContext);
-    assert.ok(p.pendingValidation.includes('chest-blocks-training') && p.pendingValidation.includes('recovery-after-chest'));
+    // Règles validées par le propriétaire : plus de validation manquante ; la supervision professionnelle reste visible.
+    assert.deepStrictEqual(p.pendingValidation, []);
+    assert.ok(p.pendingReview.includes('chest-blocks-training') && p.pendingReview.includes('recovery-after-chest'));
   });
-  assert.ok(evalP(declared(['chest_symptoms'], { chestContext: 'evaluated' }), { action: 'view' }).pendingValidation.includes('chest-context-policy'));
+  assert.ok(evalP(declared(['chest_symptoms'], { chestContext: 'evaluated' }), { action: 'view' }).pendingReview.includes('chest-context-policy'));
 });
 
 test('E. symptômes thoraciques : messages prudents, sans diagnostic, sans numéro d\'urgence, évaluation médicale conseillée', () => {
@@ -146,16 +148,18 @@ test('E. symptômes thoraciques : messages prudents, sans diagnostic, sans numé
   });
 });
 
-test('F. avis professionnel : « restricted », aucune haute intensité, tout exercice non classé compte comme haute intensité', () => {
+test('F. avis professionnel : « restricted », intensité faible seulement (règle A5, moins de 3 METs)', () => {
   const p = evalP(declared(['professional_advice']), { action: 'start-training' });
   assert.strictEqual(p.tier, 'restricted');
-  assert.strictEqual(p.maxIntensity, 'moderate');
+  assert.strictEqual(p.maxIntensity, 'low');
   assert.ok(p.messages.some((m) => m.id === 'professional-advice-restricted'));
-  assert.ok(p.pendingValidation.includes('professional-advice-limits') && p.pendingValidation.includes('intensity-classification'));
-  // exercices : classés « low » autorisés ; « high » et « unknown » refusés
-  assert.strictEqual(evalP(declared(['professional_advice']), { action: 'swap', exerciseId: 'respiration-profonde' }).allowed, true);
-  assert.strictEqual(evalP(declared(['professional_advice']), { action: 'swap', exerciseId: 'burpees' }).allowed, false);
-  assert.strictEqual(evalP(declared(['professional_advice']), { action: 'swap', exerciseId: 'pompes' }).allowed, false, 'pompes : non classé donc traité comme haute intensité');
+  assert.deepStrictEqual(p.pendingValidation, []);
+  assert.ok(p.pendingReview.includes('professional-advice-limits') && p.pendingReview.includes('intensity-classification'));
+  // exercices : classés « low » autorisés ; « moderate », « high » refusés (jamais plus que la règle A5)
+  ['respiration-profonde', 'elevations-laterales', 'pont-fessier', 'mollets'].forEach((id) => assert.strictEqual(evalP(declared(['professional_advice']), { action: 'swap', exerciseId: id }).allowed, true, id));
+  ['burpees', 'pompes', 'squat', 'planche', 'crunch', 'genoux-hauts'].forEach((id) => assert.strictEqual(evalP(declared(['professional_advice']), { action: 'swap', exerciseId: id }).allowed, false, id));
+  // un exercice absent du registre reste traité comme haute intensité
+  assert.strictEqual(pure.run(`isExerciseIntensityAllowed('exercice-inconnu', 'low')`), false);
   // Les consignes précises du professionnel ne sont jamais inventées : aucun champ ne les décrit.
   assert.ok(!('restrictions' in p) && !('professionalRestrictions' in p));
 });
@@ -164,7 +168,7 @@ test('G. combinaisons : la règle la plus restrictive l\'emporte et rien ne s\'a
   assert.strictEqual(evalP(declared(['chest_symptoms', 'knees', 'professional_advice']), { action: 'view' }).tier, 'blocked');
   const pro = evalP(declared(['professional_advice', 'knees']), { action: 'view' });
   assert.strictEqual(pro.tier, 'restricted');
-  assert.strictEqual(pro.maxIntensity, 'moderate');
+  assert.strictEqual(pro.maxIntensity, 'low');
   assert.strictEqual(evalP(declared(['knees'], { declined: true }), { action: 'view' }).requiresAcknowledgement, true, 'refus + situation : confirmation requise');
   // Un état « aucune situation » + un refus ne se contredisent jamais : le refus l'emporte.
   assert.strictEqual(evalP({ status: 'none', declined: true }, { action: 'view' }).state.status, 'declined');
@@ -433,13 +437,13 @@ test('séances : tous les profils (128 situations × refus) respectent compatibi
   assert.strictEqual(count, 128 * 2 * 5);
 });
 
-test('avis professionnel : la séance ne contient que des exercices de faible intensité (registre provisoire)', () => {
+test('avis professionnel : la séance ne contient que des exercices de faible intensité (règle A5, registre validé)', () => {
   const a = app(declared(['professional_advice']));
   TITLES.concat('Récupération').forEach((title) => {
     const w = a.run(`getTodayWorkout(getProfile(), ${J(title)})`);
     assert.ok(w.exercises.length >= 1, title);
     w.exercises.forEach((e) => assert.strictEqual(a.run(`getExerciseIntensity(${J(e.id)}).intensity`), 'low', `${title} : ${e.id}`));
-    assert.strictEqual(w.policy.maxIntensity, 'moderate');
+    assert.strictEqual(w.policy.maxIntensity, 'low');
   });
 });
 
@@ -501,7 +505,12 @@ test('reprise : une séance enregistrée est réévaluée avec le profil actuel 
   assert.strictEqual(decide(declared(['chest_symptoms'])).allowed, false);
   assert.strictEqual(decide({ status: 'unanswered' }).allowed, false);
   assert.ok(decide({ status: 'unanswered' }).reasons.includes('denied:acknowledgement-required'));
-  assert.strictEqual(decide(withAck({ status: 'unanswered' })).allowed, true, 'séance compatible + confirmation donnée');
+  // Règle A1 : sous « caution » l'intensité est plafonnée à « modérée » : une séance enregistrée contenant des burpees (élevée) est refusée.
+  const withCaution = decide(withAck({ status: 'unanswered' }));
+  assert.strictEqual(withCaution.allowed, false, 'burpees (élevée) refusés sous « caution » même avec la confirmation');
+  assert.ok(withCaution.reasons.includes('denied:exercise-intensity:burpees'));
+  const moderateOnly = [{ id: 'squat', sets: 3, reps: 10 }, { id: 'respiration-profonde', sets: 1, holdSeconds: 40 }];
+  assert.strictEqual(evalP(withAck({ status: 'unanswered' }), { action: 'resume', exercises: moderateOnly }).allowed, true, 'séance modérée + confirmation donnée');
 });
 
 test('défis : une charge croissante n\'est proposée qu\'en niveau « clear » ; l\'hydratation (non physique) n\'est jamais restreinte', () => {
@@ -545,24 +554,49 @@ test('cycles : la phase 2 exige le niveau « clear » ; recommencer ou passer en
 
 // ───────────── Registre d'intensité ─────────────
 
-test('registre : tous les exercices du catalogue sont déclarés, aucun n\'est « validated », aucune classe inventée', () => {
+// Classification retenue dans le dossier de validation du 2026-12-01 (écrite ICI, indépendamment du code testé).
+const DOSSIER_CLASSES = {
+  low: ['respiration-profonde', 'chat-vache', 'rotations-hanches', 'rotations-bras', 'etirement-quadriceps', 'etirement-ischios', 'etirement-pectoraux', 'etirement-epaules', 'posture-enfant', 'elevations-laterales', 'pont-fessier', 'mollets'],
+  moderate: ['pompes', 'dips-chaise', 'extension-triceps', 'squat', 'fentes', 'crunch', 'planche', 'superman', 'rowing-serviette', 'curl-biceps', 'tirage-elastique', 'gainage-dorsal'],
+  high: ['burpees', 'mountain-climbers', 'star-jump', 'squat-jump', 'jumping-jacks', 'genoux-hauts', 'pike-pushup'],
+};
+
+test('registre : tous les exercices du catalogue sont classés comme dans le dossier de validation, avec leur base MET', () => {
   const a = createApp({ now: NOW });
   const catalogue = a.run('Object.keys(EXERCISES)');
   const registry = a.run('Object.keys(SAFETY_INTENSITY_REGISTRY)');
   assert.deepStrictEqual(registry.filter((id) => !catalogue.includes(id)), [], 'exercices inconnus du catalogue');
   assert.deepStrictEqual(catalogue.filter((id) => !registry.includes(id)), [], 'exercices non déclarés');
-  assert.deepStrictEqual(a.run('listProvisionalIntensities().length'), registry.length, 'aucune classification validée');
-  registry.forEach((id) => assert.strictEqual(a.run(`getExerciseIntensity(${J(id)}).status`), 'provisional', id));
-  // Les classes ne sont attribuées que sur preuve existante dans le code :
-  const gentle = a.run('RECOVERY_ROUTINE.map((e) => e.id).concat(SAFETY_GENTLE_FILLERS)');
-  const cardio = a.run('Object.values(EXERCISES).filter((e) => e.category === "Cardio").map((e) => e.id)');
+  assert.strictEqual(registry.length, 31);
+  Object.entries(DOSSIER_CLASSES).forEach(([level, ids]) => ids.forEach((id) => assert.strictEqual(a.run(`getExerciseIntensity(${J(id)}).intensity`), level, `${id} : ${level}`)));
+  assert.deepStrictEqual(Object.values(DOSSIER_CLASSES).flat().sort(), registry.slice().sort(), 'le dossier couvre exactement le registre : aucun « unknown »');
+  // Cohérence des seuils (ACSM / Compendium) : faible < 3,0 METs ; modérée 3,0 à 5,9 ; élevée ≥ 6,0 — sur la borne basse de la plage indiquée.
   registry.forEach((id) => {
-    const { intensity } = a.run(`getExerciseIntensity(${J(id)})`);
-    if (intensity === 'low') assert.ok(gentle.includes(id), `${id} : « low » sans routine douce existante`);
-    if (intensity === 'high') assert.ok(cardio.includes(id), `${id} : « high » sans catégorie Cardio`);
-    assert.notStrictEqual(intensity, 'moderate', `${id} : aucune classe « moderate » n'est attestée`);
+    const { intensity, basis } = a.run(`getExerciseIntensity(${J(id)})`);
+    const m = basis.match(/(\d+,\d+)(?:–(\d+,\d+))? METs/);
+    assert.ok(m, `${id} : base MET absente`);
+    const low = Number(m[1].replace(',', '.'));
+    const high = Number((m[2] || m[1]).replace(',', '.'));
+    if (intensity === 'low') assert.ok(low < 3.0, `${id} : « low » avec ${low} METs`);
+    if (intensity === 'moderate') assert.ok(low < 6.0 && high >= 2.8, `${id} : « moderate » avec ${low}–${high} METs`);
+    if (intensity === 'high') assert.ok(low >= 6.0, `${id} : « high » avec ${low} METs`);
   });
-  assert.ok(a.run('Object.values(SAFETY_INTENSITY_REGISTRY).every((e) => e.basis && e.basis.length > 10)'), 'chaque classification documente sa base');
+});
+
+test('registre : chaque classification est validée par le propriétaire (qui, quand, rôle, référentiels) ; la supervision professionnelle reste en attente', () => {
+  const a = createApp({ now: NOW });
+  const registry = a.run('SAFETY_INTENSITY_REGISTRY');
+  Object.entries(registry).forEach(([id, e]) => {
+    assert.strictEqual(e.status, 'validated', id);
+    assert.strictEqual(e.validatorRole, 'owner', `${id} : jamais présenté comme l'avis d'un professionnel`);
+    assert.match(e.validatedBy, /Roosedael Obesca/, id);
+    assert.strictEqual(e.validatedOn, '2026-12-01', id);
+    ['ACSM', 'OMS', 'PAR-Q+', 'Compendium'].forEach((ref) => assert.ok(e.validationBasis.includes(ref), `${id} : référentiel ${ref}`));
+    assert.deepStrictEqual(e.professionalReview, { health: { status: 'pending', by: null, on: null }, sport: { status: 'pending', by: null, on: null } }, `${id} : supervision en attente`);
+    assert.ok(e.basis && e.basis.length > 10, `${id} : base documentée`);
+    assert.strictEqual(a.run(`getExerciseIntensity(${J(id)}).status`), 'validated', id);
+  });
+  assert.deepStrictEqual(a.run('listProvisionalIntensities()'), []);
 });
 
 test('registre : « unknown » vaut « high » ; un plafond absent ou inconnu n\'autorise rien', () => {
@@ -571,35 +605,51 @@ test('registre : « unknown » vaut « high » ; un plafond absent ou inconnu n\
   assert.strictEqual(a.run(`getExerciseIntensity('exercice-inconnu').intensity`), 'unknown');
   assert.strictEqual(allowed('respiration-profonde', 'low'), true);
   assert.strictEqual(allowed('respiration-profonde', 'moderate'), true);
-  assert.strictEqual(allowed('pompes', 'moderate'), false, 'unknown traité comme high');
-  assert.strictEqual(allowed('pompes', 'low'), false);
+  assert.strictEqual(allowed('elevations-laterales', 'low'), true);
+  assert.strictEqual(allowed('pompes', 'low'), false, 'modérée : refusée sous plafond faible');
+  assert.strictEqual(allowed('pompes', 'moderate'), true);
   assert.strictEqual(allowed('pompes', 'high'), true);
   assert.strictEqual(allowed('burpees', 'moderate'), false);
-  assert.strictEqual(allowed('exercice-inconnu', 'moderate'), false);
+  assert.strictEqual(allowed('exercice-inconnu', 'moderate'), false, 'unknown traité comme high');
+  assert.strictEqual(allowed('exercice-inconnu', 'high'), true);
   [null, undefined, 'tres-haut', 3, {}].forEach((max) => assert.strictEqual(allowed('respiration-profonde', max), false, J(max)));
 });
 
-test('paramètres : tous provisoires, identifiables dans le code et dans les résultats', () => {
+test('paramètres : tous validés par le propriétaire (qui, quand, rôle, référentiels), supervision professionnelle en attente, identifiables dans le code et dans les résultats', () => {
   const a = createApp({ now: NOW });
   const params = a.run('SAFETY_POLICY_PARAMETERS');
-  assert.ok(Object.keys(params).length >= 10);
+  assert.strictEqual(Object.keys(params).length, 12);
   Object.entries(params).forEach(([id, p]) => {
-    assert.strictEqual(p.status, 'provisional', id);
+    assert.strictEqual(p.status, 'validated', id);
+    assert.strictEqual(p.validatorRole, 'owner', id);
+    assert.match(p.validatedBy, /Roosedael Obesca/, id);
+    assert.strictEqual(p.validatedOn, '2026-12-01', id);
+    assert.ok(p.validationBasis.includes('ACSM') && p.validationBasis.includes('Compendium'), id);
+    assert.ok(['confirmed', 'modified'].includes(p.decision), id);
     assert.ok(p.rule && p.needs && p.question, id);
+    // La supervision demandée suit la colonne « qui » : médical = santé ; sport + médical = santé et sport.
+    const expected = p.needs.includes('sport') ? ['health', 'sport'] : ['health'];
+    assert.deepStrictEqual(Object.keys(p.professionalReview).sort(), expected, id);
+    Object.values(p.professionalReview).forEach((r) => assert.deepStrictEqual(r, { status: 'pending', by: null, on: null }, id));
   });
-  assert.deepStrictEqual(a.run('listProvisionalSafetyParameters()').sort(), Object.keys(params).sort());
+  assert.deepStrictEqual(a.run('listProvisionalSafetyParameters()'), []);
+  assert.deepStrictEqual(a.run('listPendingProfessionalReview()').sort(), Object.keys(params).sort());
+  // décisions du dossier : modifiées A1, A2, A10, A11, A12 (Kegel) ; les autres confirmées
+  const modified = Object.entries(params).filter(([, p]) => p.decision === 'modified').map(([id]) => id).sort();
+  assert.deepStrictEqual(modified, ['acknowledgement-content', 'activity-classification', 'caution-tier', 'messages-wording', 'urgent-signal-handling']);
   // chaque paramètre cité par un résultat existe
   const seen = new Set();
+  const collect = (r) => { assert.deepStrictEqual(r.pendingValidation, []); r.pendingReview.forEach((id) => seen.add(id)); };
   for (let mask = 0; mask < 1 << ALL_IDS.length; mask++) {
     const limitations = ALL_IDS.filter((_, i) => mask & (1 << i));
-    [false, true].forEach((d) => evalP(profileOf(limitations, d), { action: 'start-training' }).pendingValidation.forEach((id) => seen.add(id)));
+    [false, true].forEach((d) => collect(evalP(profileOf(limitations, d), { action: 'start-training' })));
   }
-  [undefined, { status: 'declined', preferNot: true }, { status: 'none', declined: true }].forEach((s) => evalP(s, { action: 'view' }).pendingValidation.forEach((id) => seen.add(id)));
+  [undefined, { status: 'declined', preferNot: true }, { status: 'none', declined: true }].forEach((s) => collect(evalP(s, { action: 'view' })));
   seen.forEach((id) => assert.ok(params[id], `paramètre cité mais non déclaré : ${id}`));
   assert.ok(seen.size >= 8);
 });
 
-test('messages : provisoires, prudents, sans diagnostic ni numéro d\'urgence', () => {
+test('messages : prudents, sans diagnostic ni numéro d\'urgence ; l\'ordre d\'arrêt précède la consultation (règle A11)', () => {
   const a = createApp({ now: NOW });
   const messages = a.run('SAFETY_POLICY_MESSAGES');
   Object.entries(messages).forEach(([id, m]) => {
@@ -610,7 +660,10 @@ test('messages : provisoires, prudents, sans diagnostic ni numéro d\'urgence', 
   });
   assert.strictEqual(messages['acknowledgement-required'].text, a.run('SAFETY_ACK_TEXT'));
   assert.strictEqual(a.run('SAFETY_ACK_BUTTON_LABEL'), 'J’ai compris, continuer');
-  evalP(declared(['chest_symptoms'], { declined: true }), { action: 'view' }).messages.forEach((m) => assert.strictEqual(m.status, 'provisional'));
+  // A11 : le message sur les symptômes thoraciques commence par l'ordre d'arrêt immédiat, avant la recommandation de consulter.
+  assert.ok(messages['chest-blocked'].text.startsWith('Arrête immédiatement toute activité physique et repose-toi.'));
+  assert.ok(messages['chest-blocked'].text.indexOf('Arrête immédiatement') < messages['chest-blocked'].text.indexOf('professionnel de santé'));
+  evalP(declared(['chest_symptoms'], { declined: true }), { action: 'view' }).messages.forEach((m) => assert.strictEqual(m.status, 'validated'));
 });
 
 // ───────────── Non-régression de la séance de référence ─────────────
@@ -637,9 +690,16 @@ test('non-régression : sous « caution », la séance ne contient jamais plus q
       const c = clear.run(q);
       const k = caution.run(q);
       k.forEach((e) => {
+        assert.strictEqual(caution.run(`isExerciseIntensityAllowed(${J(e.id)}, 'moderate')`), true, `${kind}/${goal}/${title} : ${e.id} dépasse le plafond « modérée » (règle A1)`);
         const ref = c.find((x) => x.id === e.id);
-        assert.ok(ref, `${kind}/${goal}/${title} : ${e.id} absent de la séance « clear »`);
-        assert.ok(e.sets <= ref.sets && (e.reps || 0) <= (ref.reps || 0) && (e.holdSeconds || 0) <= (ref.holdSeconds || 0), `${kind}/${goal}/${title}/${e.id}`);
+        if (ref) {
+          assert.ok(e.sets <= ref.sets && (e.reps || 0) <= (ref.reps || 0) && (e.holdSeconds || 0) <= (ref.holdSeconds || 0), `${kind}/${goal}/${title}/${e.id}`);
+        } else {
+          // Un exercice trop intense (élevée) est remplacé par une alternative DÉJÀ documentée : jamais plus de séries que l'exercice remplacé.
+          const replaced = c.find((x) => !k.some((y) => y.id === x.id) && caution.run(`SAFETY_EXERCISE_DATA[${J(x.id)}].alternatives.includes(${J(e.id)})`));
+          assert.ok(replaced, `${kind}/${goal}/${title} : ${e.id} absent de la séance « clear » et ne remplace aucun exercice`);
+          assert.ok(e.sets <= replaced.sets, `${kind}/${goal}/${title}/${e.id} : plus de séries que ${replaced.id}`);
+        }
         cases++;
       });
     });
@@ -647,9 +707,9 @@ test('non-régression : sous « caution », la séance ne contient jamais plus q
   assert.ok(cases > 400);
 });
 
-// ───────────── Documentation des paramètres provisoires ─────────────
+// ───────────── Documentation de la politique ─────────────
 
-test('documentation : docs/safety-policy-provisional.md reste synchronisée avec les paramètres et le registre', (t) => {
+test('documentation : docs/safety-policy-provisional.md reste synchronisée avec les paramètres, le registre et le fondement', (t) => {
   const fs = require('fs');
   const path = require('path');
   const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'safety-policy-provisional.md'), 'utf8');
@@ -658,14 +718,24 @@ test('documentation : docs/safety-policy-provisional.md reste synchronisée avec
   params.forEach((id) => assert.ok(doc.includes(`\`${id}\``), `paramètre non documenté : ${id}`));
   const registry = a.run('Object.keys(SAFETY_INTENSITY_REGISTRY)');
   registry.forEach((id) => assert.ok(doc.includes(`\`${id}\``), `exercice du registre non documenté : ${id}`));
-  assert.match(doc, /aucune règle de ce document n'est validée/i);
+  // Le fondement est dit clairement, sans prétendre à une approbation des institutions ni à l'avis d'un professionnel.
+  ['ACSM', 'OMS', 'PAR-Q+', 'Compendium of Physical Activities'].forEach((ref) => assert.ok(doc.includes(ref), ref));
+  assert.match(doc, /s'appuient sur les recommandations d'institutions internationales/);
+  assert.match(doc, /n'ont ni validé, ni\s+approuvé, ni certifié l'application/);
+  assert.match(doc, /n'a pas encore été relue par un professionnel de santé ni du sport/);
+  assert.doesNotMatch(doc, /validé[es]? par (l'|un |le )?(ACSM|OMS|médecin|professionnel)/i);
   // Classes documentées = classes du registre
-  ['low', 'high', 'unknown'].forEach((level) => {
+  ['low', 'moderate', 'high'].forEach((level) => {
     const ids = registry.filter((id) => a.run(`getExerciseIntensity(${J(id)}).intensity`) === level);
-    const section = doc.split(`**\`${level}\`**`)[1] || '';
+    const section = (doc.split(`**\`${level}\`**`)[1] || '').split('\n- **')[0];
+    assert.ok(ids.length > 0, level);
     ids.forEach((id) => assert.ok(section.includes(`\`${id}\``), `${id} : classe « ${level} » absente de la documentation`));
   });
-  // Résultat de test : liste des paramètres encore provisoires (identifiables dans les résultats de tests).
-  t.diagnostic(`paramètres provisoires (${params.length}) : ${a.run('listProvisionalSafetyParameters()').join(', ')}`);
-  t.diagnostic(`classifications d'intensité provisoires (${a.run('listProvisionalIntensities().length')}) : aucune validée`);
+  // Les règles documentées suivent le code : plafonds, signaux urgents, Kegel, confirmation.
+  assert.match(doc, /intensité maximale « modérée »/);
+  assert.match(doc, /intensité maximale « faible »/);
+  assert.match(doc, /vertige ou étourdissement/);
+  assert.match(doc, /Kegel[^|]*\|[^|]*intensité `low`/);
+  assert.match(doc, /30 jours sans activité/);
+  t.diagnostic(`paramètres non validés (${params.length}) : ${a.run('listProvisionalSafetyParameters().length')} ; supervision professionnelle en attente : ${a.run('listPendingProfessionalReview().length')}`);
 });

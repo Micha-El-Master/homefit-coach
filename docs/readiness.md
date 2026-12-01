@@ -5,7 +5,7 @@ Tout est **local** (aucun serveur, aucun compte, aucune IA) et fonctionne **hors
 
 > **Statut : pondérations et seuils provisoires.** Ce sont des heuristiques de produit, **pas des seuils médicaux** et **non validés** par un professionnel de santé ou du sport.
 > HomeFit ne diagnostique rien : le score ne dit rien de la santé. Il n'a aucun effet sur les 12 paramètres, les 31 classifications d'intensité et les 2 classifications d'activités
-> en attente de validation médicale (voir `docs/safety-policy-provisional.md`, §5), qui restent « provisional ».
+> validées par le propriétaire d’après les référentiels internationaux, avec une supervision professionnelle encore en attente (voir `docs/safety-policy-provisional.md`).
 
 ## Parcours
 1. L'accueil affiche une carte **Check-in matinal** (invitation, « Faire mon check-in » ou « Passer pour aujourd'hui »).

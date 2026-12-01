@@ -26,15 +26,20 @@ function app(safety, extra = {}) {
 
 // ───────────── Classification des activités annexes ─────────────
 
-test('activités : l\'hydratation n\'est pas une activité physique, le Kegel en est une (provisoire, documenté)', () => {
+test('activités : l\'hydratation n\'est pas une activité physique, le Kegel en est une, d\'intensité faible (validé par le propriétaire, supervision en attente)', () => {
   const activities = pure.run('SAFETY_ACTIVITIES');
   assert.deepStrictEqual(Object.keys(activities).sort(), ['hydration', 'kegel']);
   assert.strictEqual(activities.hydration.physical, false);
   assert.strictEqual(activities.kegel.physical, true);
-  assert.strictEqual(activities.kegel.intensity, 'unknown', 'aucune intensité inventée');
+  assert.strictEqual(activities.kegel.intensity, 'low', 'règle C2 : Kegel classé intensité faible');
+  assert.ok(/respiration fluide/.test(activities.kegel.basis) && /relâchement complet/.test(activities.kegel.basis), 'consigne de respiration et de relâchement');
   Object.entries(activities).forEach(([id, a]) => {
-    assert.strictEqual(a.status, 'provisional', id);
+    assert.strictEqual(a.status, 'validated', id);
+    assert.strictEqual(a.validatorRole, 'owner', id);
+    assert.match(a.validatedBy, /Roosedael Obesca/, id);
+    assert.strictEqual(a.validatedOn, '2026-12-01', id);
     assert.ok(a.basis && a.basis.length > 20, `${id} : base documentée`);
+    assert.deepStrictEqual(a.professionalReview, { health: { status: 'pending', by: null, on: null }, sport: { status: 'pending', by: null, on: null } }, `${id} : supervision en attente`);
   });
   assert.ok(pure.run('SAFETY_POLICY_ACTIONS').includes('start-activity'));
   assert.ok(pure.run('SAFETY_POLICY_PARAMETERS')['activity-classification'], 'paramètre à valider déclaré');
@@ -46,7 +51,8 @@ test('hydratation : jamais restreinte, même si l\'entraînement est bloqué ou 
   profiles.forEach((safety) => {
     const p = activity(safety, 'hydration');
     assert.strictEqual(p.allowed, true, J(safety));
-    assert.ok(p.pendingValidation.includes('activity-classification'));
+    assert.deepStrictEqual(p.pendingValidation, []);
+    assert.ok(p.pendingReview.includes('activity-classification'));
   });
 });
 
@@ -66,7 +72,7 @@ test('Kegel : activité physique — fermée si l\'entraînement est bloqué, qu
   assert.strictEqual(count, 768); // 64 combinaisons contenant les symptômes thoraciques × refus × confirmation × 3 contextes
 });
 
-test('Kegel : confirmation de compréhension comme une séance ; refusé sous plafond « moderate » (intensité non classée) ; autorisé sinon', () => {
+test('Kegel : confirmation de compréhension comme une séance ; intensité faible donc accessible sous les plafonds « faible » et « modérée » ; fermé si bloqué', () => {
   // clear : autorisé sans confirmation
   assert.strictEqual(activity(NONE, 'kegel').allowed, true);
   // caution : confirmation requise, puis autorisé
@@ -78,11 +84,15 @@ test('Kegel : confirmation de compréhension comme une séance ; refusé sous pl
   assert.strictEqual(activity(withAck({ status: 'declined', responded: true, preferNot: true }), 'kegel').allowed, true);
   // situations physiques : aucun plafond d'intensité propre, autorisé
   ['knees', 'back', 'shoulders', 'balance', 'mobility'].forEach((id) => assert.strictEqual(activity(declared([id]), 'kegel').allowed, true, id));
-  // avis professionnel : plafond « moderate », intensité non classée = haute : refusé, avec la raison
+  // avis professionnel : plafond « low » ; le Kegel (intensité faible, règle C2) reste accessible
   const pro = activity(declared(['professional_advice']), 'kegel');
-  assert.strictEqual(pro.allowed, false);
-  assert.ok(pro.reasons.includes('denied:activity-intensity:kegel'));
-  assert.ok(pro.pendingValidation.includes('activity-classification'));
+  assert.strictEqual(pro.allowed, true);
+  assert.ok(!pro.reasons.some((r) => r.startsWith('denied:')));
+  assert.deepStrictEqual(pro.pendingValidation, []);
+  assert.ok(pro.pendingReview.includes('activity-classification'));
+  // Le plafond s'applique toujours : une activité d'intensité supérieure serait refusée (preuve par le mécanisme, sur une copie)
+  assert.strictEqual(pure.run(`isIntensityLevelAllowed('moderate', 'low')`), false);
+  assert.strictEqual(pure.run(`isIntensityLevelAllowed('low', 'low')`), true);
 });
 
 test('activités : une activité inconnue ou absente n\'est jamais autorisée implicitement', () => {
@@ -119,7 +129,7 @@ test('défis : Kegel suit la politique (activité physique), hydratation reste a
   assert.strictEqual(policyFor(blocked, 'kegel21').allowed, false);
   assert.strictEqual(policyFor(blocked, 'eau14').allowed, true);
   assert.strictEqual(policyFor(NONE, 'kegel21').allowed, true);
-  assert.strictEqual(policyFor(declared(['professional_advice']), 'kegel21').allowed, false);
+  assert.strictEqual(policyFor(declared(['professional_advice']), 'kegel21').allowed, true, 'Kegel classé faible (règle C2)');
   assert.strictEqual(policyFor(undefined, 'kegel21').allowed, false, 'confirmation requise');
   assert.strictEqual(policyFor(withAck({ status: 'unanswered' }), 'kegel21').allowed, true);
   assert.strictEqual(policyFor(withAck({ status: 'unanswered' }), 'eau14').allowed, true);

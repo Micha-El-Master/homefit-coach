@@ -31,5 +31,5 @@ Les deux environnements exécutent exactement le même code ; seule la configura
 
 ## Ce que ce dispositif ne fait pas encore
 
-- La production se publie encore directement depuis `main`, **sans** approbation séparée. L'étape suivante prévue : publier la production seulement depuis une version étiquetée et validée (environnement « production » avec approbation obligatoire et porte `production-gate` verte, c'est-à-dire les 45 validations médicales).
+- La production se publie encore directement depuis `main`, **sans** approbation séparée (la porte `production-gate` est verte depuis la validation du propriétaire du 2026-12-01 ; elle n’est pas un contrôle obligatoire de la protection de `main`). L'étape suivante prévue : publier la production seulement depuis une version étiquetée et validée (environnement « production » avec approbation obligatoire et porte `production-gate` verte, c'est-à-dire les 45 validations médicales).
 - Le déploiement du site de test est déclenché par un push sur `staging`, pas automatiquement par chaque pull request.

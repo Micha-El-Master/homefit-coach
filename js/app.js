@@ -376,6 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
   highlightNav();
   initThemeToggle();
   registerServiceWorker();
+  try { if (typeof expireStaleSafetyAcknowledgement === 'function') expireStaleSafetyAcknowledgement(); } catch (e) { /* règle A2 : jamais d'erreur visible */ } // confirmation périmée (> 30 jours sans activité)
   syncSafetySuspension();
   checkDailyReminder();
   if (typeof analyticsInit === 'function') analyticsInit();
