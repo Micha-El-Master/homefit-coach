@@ -355,7 +355,20 @@ function guardPhysicalEntries(force = false) {
   });
 }
 
+// Bandeau « version de test » : l'environnement de test ne doit jamais être pris pour l'application réelle.
+function renderEnvironmentBanner() {
+  if (typeof appEnvironment !== 'function' || appEnvironment() !== 'staging' || document.getElementById('env-banner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'env-banner';
+  banner.className = 'env-banner';
+  banner.setAttribute('role', 'note');
+  banner.textContent = 'Version de test : ne pas utiliser pour tes vraies données';
+  document.body.insertBefore(banner, document.body.firstChild);
+  document.title = `[Test] ${document.title}`;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  renderEnvironmentBanner();
   guardPhysicalEntries();
   applyTheme();
   renderBottomNav();

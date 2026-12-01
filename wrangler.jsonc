@@ -1,0 +1,15 @@
+{
+  // Environnement de TEST (staging) de HomeFit Coach : site statique servi par Cloudflare depuis `dist/` (npm run build:site).
+  // La production reste GitHub Pages. Voir docs/environments.md.
+  "name": "homefit-staging",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    // Fichiers servis EXACTEMENT sous leur nom (workout.html reste workout.html) : sans cela Cloudflare redirigerait /workout.html vers
+    // /workout, ce que le Service Worker (redirect: 'error') refuse de précacher.
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}

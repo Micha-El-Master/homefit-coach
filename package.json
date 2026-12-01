@@ -12,7 +12,8 @@
     "sw:check": "node tools/sw-manifest.js --check",
     "release:gate": "node tools/release-gate.js",
     "release:gate:production": "node tools/release-gate.js --production",
-    "ci:consistency": "npm run sw:check && npm run release:gate && npm run test:unit"
+    "ci:consistency": "npm run sw:check && npm run release:gate && npm run test:unit",
+    "build:site": "node tools/build-site.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1"

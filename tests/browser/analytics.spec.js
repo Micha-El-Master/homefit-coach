@@ -22,18 +22,19 @@ async function startCollector({ status = 200 } = {}) {
   return { endpoint, requests, events: () => requests.flatMap((r) => (r.method === 'POST' ? JSON.parse(r.body).events : [])), close: () => new Promise((r) => { server.close(() => r()); server.closeAllConnections(); }) };
 }
 
-async function seed(page, { endpoint = null, analytics = null, queue = null } = {}) {
-  await page.addInitScript(({ endpoint, analytics, queue }) => {
+async function seed(page, { endpoint = null, analytics = null, queue = null, env = null } = {}) {
+  await page.addInitScript(({ endpoint, analytics, queue, env }) => {
     if (sessionStorage.getItem('__seeded')) return;
     sessionStorage.setItem('__seeded', '1');
     localStorage.clear();
     localStorage.setItem('hfc_profile', JSON.stringify({ name: 'Prénom Secret', goal: 'forme', level: 'debutant', startDate: '2026-01-01', safety: { status: 'none', responded: true, limitations: [], declined: false, answeredAt: '2026-10-01' } }));
     localStorage.setItem('hfc_settings', JSON.stringify({ theme: 'light', warmup: false, cooldown: false, restSeconds: 45, trainingDays: [1, 2, 4, 5], equipment: ['chaise', 'charges', 'elastique'] }));
     if (endpoint) sessionStorage.setItem('hfc_analytics_dev_endpoint', endpoint);
+    if (env) sessionStorage.setItem('hfc_dev_env', env);
     if (analytics) localStorage.setItem('hfc_analytics', JSON.stringify(analytics));
     if (queue) localStorage.setItem('hfc_analytics_queue', JSON.stringify(queue));
     document.cookie = 'session_secret=abc123; path=/';
-  }, { endpoint, analytics, queue });
+  }, { endpoint, analytics, queue, env });
 }
 
 const ALLOWED_KEYS = { first_open: [], daily: [], error: ['code', 'page'], perf: ['metric', 'ms'], storage_fail: ['op'], checkin_completed: ['value'] };
@@ -62,7 +63,7 @@ test('collecteur indisponible (adresse vide) : carte « pas disponible », inter
 test('collecteur de production configuré, sans consentement : AUCUNE requête vers l\'extérieur, l\'âge est demandé d\'abord', async ({ page }) => {
   const seen = [];
   page.on('request', (r) => { if (!r.url().includes('127.0.0.1:4173')) seen.push(r.url()); });
-  await seed(page);
+  await seed(page, { env: 'production' }); // simule l'adresse de production : son collecteur est configuré
   for (const p of ['index', 'dashboard', 'workout', 'progress', 'library', 'kegel', 'checkin', 'settings']) await page.goto(`/${p}.html`);
   await expect(page.locator('#analytics-desc')).toContainText('question d\'âge');
   await expect(page.locator('#analytics-switch')).toBeDisabled();

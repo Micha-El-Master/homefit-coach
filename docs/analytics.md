@@ -1,8 +1,8 @@
 # HomeFit Analytics — client (application) et contrat du collecteur
 
-Statut : **client et collecteur en place**. `ANALYTICS_ENDPOINT` (dans `js/analytics.js`) pointe vers le collecteur privé
-(Cloudflare Worker + D1, dépôt privé séparé). Analytics reste **refusé par défaut** : sans l'accord explicite d'un adulte (Réglages), rien n'est créé,
-mis en file ni envoyé. Si l'adresse est vidée, Analytics redevient « Pas disponible pour le moment ».
+Statut : **client et collecteur en place**. Chaque environnement (`APP_ENVIRONMENTS` dans `js/analytics.js` ; voir [environments.md](environments.md)) a son collecteur privé
+(Cloudflare Worker + D1, dépôt privé séparé) : production et test sont séparés, une adresse inconnue n'en a aucun. Analytics reste **refusé par défaut** : sans l'accord explicite d'un adulte (Réglages), rien n'est créé,
+mis en file ni envoyé. Sans collecteur pour l'adresse courante, Analytics y est « Pas disponible pour le moment ».
 
 ## Règles appliquées par le client
 
