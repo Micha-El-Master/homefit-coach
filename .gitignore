@@ -6,3 +6,5 @@ playwright-report/
 
 # Documents internes (stratégie, modération, modèles de messages) : volontairement hors du dépôt public
 docs-communaute/
+dist/
+.wrangler/

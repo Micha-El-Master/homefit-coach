@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "generation": "g-6d0ccf466ec9ae63",
+  "generation": "g-ba39882a5073bd6f",
   "safetyPolicyVersion": 1,
   "resources": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "url": "css/style.css",
-      "hash": "c6c2693519d745ffff6da424f994c177153c861e6ed9a2798eeeef9a9aea16af"
+      "hash": "3012a8212d931adee31afec11fd670e01252ed607ed9bbbff0c6d153e411a7c0"
     },
     {
       "url": "dashboard.html",
@@ -341,11 +341,11 @@
     },
     {
       "url": "js/analytics.js",
-      "hash": "b638904d4916bd8a58ce4e985c0ce26af987292205741c5e3a67e975d87ea6c0"
+      "hash": "1aeee917b6733547cac53b7c2dd8b2c6509cd30b29f86c7b20e4a28742f1b49b"
     },
     {
       "url": "js/app.js",
-      "hash": "3c3e97bbeeac38d8e84648d9e4cb21b82f73a682187d4ad4ebed729362cf6e47"
+      "hash": "7346b29deb4e88d19c73161d96e1be14e29d1dc9295d07c907f8cc33a1f4c412"
     },
     {
       "url": "js/badges.js",

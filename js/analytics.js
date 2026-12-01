@@ -7,9 +7,45 @@
 //  - l'état (consentement, identifiant) reste sur l'appareil : jamais exporté, jamais importé ;
 //  - l'application fonctionne identiquement sans Analytics, hors ligne, ou si l'envoi échoue.
 
-// Adresse du collecteur privé (Cloudflare Worker, dépôt privé séparé). Vide = Analytics indisponible.
-// Analytics reste refusé par défaut : rien n'est envoyé sans l'accord explicite d'un adulte (Réglages).
-const ANALYTICS_ENDPOINT = 'https://homefit-analytics.homefit-app.workers.dev/collect';
+// ── Environnements (docs/environments.md) ──
+// Chaque adresse publique de l'application correspond à UN environnement et à SON collecteur privé (Cloudflare Worker, dépôt privé
+// séparé, base séparée) : la version de test n'envoie jamais rien à la production. Une adresse inconnue (copie, nouveau domaine, aperçu)
+// n'a AUCUN collecteur : Analytics y est indisponible, rien n'est envoyé. Analytics reste refusé par défaut dans tous les cas : rien
+// n'est envoyé sans l'accord explicite d'un adulte (Réglages).
+const APP_ENVIRONMENTS = {
+  'micha-el-master.github.io': { name: 'production', endpoint: 'https://homefit-analytics.homefit-app.workers.dev/collect' },
+  'homefit-staging.homefit-app.workers.dev': { name: 'staging', endpoint: 'https://homefit-analytics-staging.homefit-app.workers.dev/collect' },
+};
+const APP_DEV_ENV_KEY = 'hfc_dev_env'; // sessionStorage, localhost uniquement : simule « production » ou « staging » pour les tests
+
+function appIsLocalHost() {
+  try {
+    const host = location.hostname;
+    return host === 'localhost' || host === '127.0.0.1';
+  } catch (e) {
+    return false;
+  }
+}
+
+// Configuration de l'environnement courant : { name, endpoint } ou null (adresse inconnue, ou développement local sans simulation).
+function appEnvironmentConfig() {
+  try {
+    if (appIsLocalHost()) {
+      const forced = sessionStorage.getItem(APP_DEV_ENV_KEY);
+      return Object.values(APP_ENVIRONMENTS).find((e) => e.name === forced) || null;
+    }
+    return APP_ENVIRONMENTS[location.hostname] || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Nom de l'environnement : 'production', 'staging', 'development' (localhost) ou 'unknown'.
+function appEnvironment() {
+  const config = appEnvironmentConfig();
+  if (config) return config.name;
+  return appIsLocalHost() ? 'development' : 'unknown';
+}
 
 const ANALYTICS_STATE_KEY = 'hfc_analytics';
 const ANALYTICS_QUEUE_KEY = 'hfc_analytics_queue';
@@ -113,16 +149,16 @@ function analyticsEndpoint() {
     } catch (e) { /* adresse invalide */ }
     return '';
   };
-  // Surcharge de développement/test : UNIQUEMENT quand l'application elle-même tourne sur localhost (jamais en production).
-  // Une valeur présente mais invalide (ex. « off ») rend Analytics indisponible ; sinon elle remplace l'adresse configurée.
+  // Surcharge de développement/test : UNIQUEMENT quand l'application elle-même tourne sur localhost (jamais en ligne).
+  // Une valeur présente mais invalide (ex. « off ») rend Analytics indisponible ; sinon elle remplace l'adresse de l'environnement.
   try {
-    const host = location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
+    if (appIsLocalHost()) {
       const dev = sessionStorage.getItem(ANALYTICS_DEV_ENDPOINT_KEY);
       if (dev) return valid(dev);
     }
   } catch (e) { /* indisponible */ }
-  return valid(ANALYTICS_ENDPOINT);
+  const config = appEnvironmentConfig();
+  return config ? valid(config.endpoint) : '';
 }
 
 // Analytics n'est proposé que si un collecteur existe ET que l'utilisateur s'est déclaré adulte.

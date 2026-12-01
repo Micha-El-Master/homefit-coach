@@ -43,14 +43,69 @@ test('sans collecteur configuré : indisponible, même pour un adulte', () => {
   assert.strictEqual(a.store.hfc_analytics && state(a).consent, false);
 });
 
-test('adresse du collecteur configurée : https, hôte workers.dev du projet, chemin /collect', () => {
+// sessionStorage simulé clé par clé (la surcharge d'adresse et la simulation d'environnement sont deux clés distinctes).
+const session = (a, map) => a.run(`globalThis.sessionStorage = { getItem: (k) => (${J(map)}[k] ?? null) }`);
+const atHost = (a, host) => a.run(`globalThis.location = { hostname: ${J(host)}, pathname: '/dashboard.html' }`);
+const PROD_HOST = 'micha-el-master.github.io';
+const STAGING_HOST = 'homefit-staging.homefit-app.workers.dev';
+
+test('environnements : production et test ont chacun leur collecteur (https, /collect, hôtes différents)', () => {
   const { a } = app();
-  a.run("globalThis.location = { hostname: 'micha-el-master.github.io', pathname: '/homefit-coach/dashboard.html' }");
-  const url = new URL(a.run('ANALYTICS_ENDPOINT'));
-  assert.strictEqual(url.protocol, 'https:');
-  assert.strictEqual(url.hostname, 'homefit-analytics.homefit-app.workers.dev');
-  assert.strictEqual(url.pathname, '/collect');
-  assert.strictEqual(a.run('analyticsEndpoint()'), url.href);
+  const envs = a.run('APP_ENVIRONMENTS');
+  assert.deepStrictEqual(Object.keys(envs).sort(), [STAGING_HOST, PROD_HOST].sort());
+  const prod = new URL(envs[PROD_HOST].endpoint);
+  const staging = new URL(envs[STAGING_HOST].endpoint);
+  assert.strictEqual(envs[PROD_HOST].name, 'production');
+  assert.strictEqual(envs[STAGING_HOST].name, 'staging');
+  for (const u of [prod, staging]) { assert.strictEqual(u.protocol, 'https:'); assert.strictEqual(u.pathname, '/collect'); }
+  assert.strictEqual(prod.hostname, 'homefit-analytics.homefit-app.workers.dev');
+  assert.strictEqual(staging.hostname, 'homefit-analytics-staging.homefit-app.workers.dev');
+  assert.notStrictEqual(prod.hostname, staging.hostname, 'la version de test n\'envoie jamais à la production');
+});
+
+test('adresse publique de production : environnement « production » et son collecteur', () => {
+  const { a } = app();
+  atHost(a, PROD_HOST); session(a, {});
+  assert.strictEqual(a.run('appEnvironment()'), 'production');
+  assert.strictEqual(new URL(a.run('analyticsEndpoint()')).hostname, 'homefit-analytics.homefit-app.workers.dev');
+});
+
+test('adresse de test : environnement « staging » et SON collecteur, jamais celui de la production', () => {
+  const { a } = app();
+  atHost(a, STAGING_HOST); session(a, {});
+  assert.strictEqual(a.run('appEnvironment()'), 'staging');
+  assert.strictEqual(new URL(a.run('analyticsEndpoint()')).hostname, 'homefit-analytics-staging.homefit-app.workers.dev');
+});
+
+test('adresse inconnue (copie, nouveau domaine, aperçu) : aucun collecteur, Analytics indisponible même pour un adulte', () => {
+  for (const host of ['example.com', 'evil.example', 'micha-el-master.github.io.evil.example', 'preview-123.homefit-staging.homefit-app.workers.dev', '']) {
+    const { a } = app();
+    atHost(a, host); session(a, {});
+    assert.strictEqual(a.run('appEnvironment()'), 'unknown', host);
+    assert.strictEqual(a.run('analyticsEndpoint()'), '', host);
+    a.run("analyticsSetAge('adult')");
+    assert.strictEqual(a.run('analyticsAvailable()'), false, host);
+    assert.strictEqual(a.run('analyticsGrant()'), false, host);
+  }
+});
+
+test('développement local : aucun collecteur par défaut ; la simulation d\'environnement ne marche QUE sur localhost', () => {
+  const { a } = app();
+  atHost(a, 'localhost'); session(a, {});
+  assert.strictEqual(a.run('appEnvironment()'), 'development');
+  assert.strictEqual(a.run('analyticsEndpoint()'), '', 'jamais le collecteur réel depuis un poste de développement');
+  session(a, { hfc_dev_env: 'staging' });
+  assert.strictEqual(a.run('appEnvironment()'), 'staging');
+  assert.strictEqual(new URL(a.run('analyticsEndpoint()')).hostname, 'homefit-analytics-staging.homefit-app.workers.dev');
+  session(a, { hfc_dev_env: 'production' });
+  assert.strictEqual(a.run('appEnvironment()'), 'production');
+  // En ligne, la simulation est ignorée : une adresse inconnue reste inconnue, la production reste la production.
+  atHost(a, 'example.com'); session(a, { hfc_dev_env: 'production', hfc_analytics_dev_endpoint: 'https://evil.example/collect' });
+  assert.strictEqual(a.run('appEnvironment()'), 'unknown');
+  assert.strictEqual(a.run('analyticsEndpoint()'), '');
+  atHost(a, STAGING_HOST); session(a, { hfc_dev_env: 'production', hfc_analytics_dev_endpoint: 'https://evil.example/collect' });
+  assert.strictEqual(a.run('appEnvironment()'), 'staging');
+  assert.strictEqual(new URL(a.run('analyticsEndpoint()')).hostname, 'homefit-analytics-staging.homefit-app.workers.dev');
 });
 
 test('en production la surcharge de développement est IGNORÉE (seul l\'hôte configuré est utilisable)', () => {

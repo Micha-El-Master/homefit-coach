@@ -82,3 +82,7 @@ Client Analytics minimal, **refusé par défaut** : aucun envoi sans l'accord ex
 ## Préparation avant un exercice minuté
 
 Avant tout exercice sous minuteur (maintiens, **échauffements**, **étirements**, récupération), l'écran de séance laisse le temps de se mettre en position : compte à rebours « Préparation » de **5 secondes par défaut** (bips à 3, 2, 1 puis « Go » et vibration), bouton « Commencer maintenant », annonce vocale pendant la préparation. Réglable dans Réglages → Entraînement : aucune, 3, 5, 10 secondes ou **manuelle** (le minuteur attend « Je suis en position »). Rien n'est compté pendant la préparation ; la pause « Douleur ou malaise » l'arrête comme le reste, et une séance rechargée reprend la préparation ou le maintien là où elle était. Kegel et le test de niveau ne sont pas concernés.
+
+## Environnements
+
+Production (GitHub Pages) et test (Cloudflare, bandeau « Version de test », collecteur séparé) : [docs/environments.md](docs/environments.md). `npm run build:site` construit le site de test (`dist/`).
