@@ -45,13 +45,42 @@ function writeJSON(key, value) {
   }
 }
 
+// Âge à partir de la date de naissance (AAAA-MM-JJ) et du jour donné : entier, ou null si l'une des dates est invalide.
+function ageOnDate(birthDate, iso) {
+  if (typeof birthDate !== 'string' || typeof iso !== 'string' || !isIsoDate(birthDate) || !isIsoDate(iso)) return null;
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [ty, tm, td] = iso.split('-').map(Number);
+  if (birthDate > iso) return null; // naissance dans le futur : donnée invalide
+  return ty - by - ((tm < bm || (tm === bm && td < bd)) ? 1 : 0);
+}
+
+// 'minor' (moins de 18 ans), 'adult' (18 à 64 ans), 'senior' (65 ans et plus) ou 'unknown' (date absente ou invalide : traité comme adulte).
+function ageGroupOf(birthDate, iso = todayISO()) {
+  const age = ageOnDate(birthDate, iso);
+  if (age === null || age > 120) return 'unknown';
+  return age < 18 ? 'minor' : age >= 65 ? 'senior' : 'adult';
+}
+
+// Informations dérivées, recalculées à chaque lecture et jamais stockées : la politique de sécurité (sans horloge) les lit dans `profile.derived`.
+function deriveProfileContext(profile) {
+  const phase = fastPhaseOn(todayISO());
+  return {
+    ageGroup: ageGroupOf(profile.birthDate),
+    fast: phase ? { phase: phase.phase, day: phase.day, days: phase.days } : null,
+  };
+}
+
 function getProfile() {
   const profile = readJSON(STORAGE_KEYS.PROFILE, null);
-  return isPlainObject(profile) ? profile : null;
+  if (!isPlainObject(profile)) return null;
+  delete profile.derived; // jamais lu depuis le stockage
+  profile.derived = deriveProfileContext(profile);
+  return profile;
 }
 
 function saveProfile(profile) {
-  const saved = writeJSON(STORAGE_KEYS.PROFILE, profile);
+  const { derived, ...stored } = isPlainObject(profile) ? profile : {};
+  const saved = writeJSON(STORAGE_KEYS.PROFILE, isPlainObject(profile) ? stored : profile);
   if (saved) syncSafetySuspension(); // un blocage décidé dans les réglages est mémorisé tout de suite (gestion neutre de la série)
   return saved;
 }
@@ -217,11 +246,18 @@ function sanitizeFasts(list) {
     .slice(-24);
 }
 
+// Moins de 18 ans (date de naissance saisie) : aucun jeûne n'est pris en compte (lecture directe du profil : pas de récursion avec getProfile).
+function isMinorProfile() {
+  const raw = readJSON(STORAGE_KEYS.PROFILE, null);
+  return isPlainObject(raw) && ageGroupOf(raw.birthDate) === 'minor';
+}
+
 function getFasts() {
-  return sanitizeFasts(getSettings().fasts);
+  return isMinorProfile() ? [] : sanitizeFasts(getSettings().fasts);
 }
 
 function addFast(start, days = 3) {
+  if (isMinorProfile()) return getFasts(); // aucun jeûne pour les moins de 18 ans
   const fasts = sanitizeFasts([...getFasts().filter((f) => f.start !== start), { start, days }]);
   saveSettings({ ...getSettings(), fasts });
   return fasts;
@@ -759,7 +795,7 @@ function collectExportData() {
     app: 'HomeFit Coach',
     schemaVersion: DATA_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
-    profile: getProfile(),
+    profile: (() => { const p = getProfile(); if (p) delete p.derived; return p; })(),
     sessions: getSessionLog(),
     kegel: getKegelLog(),
     settings: getSettings(),
@@ -902,6 +938,11 @@ function validateImportData(data) {
       throw new Error('Précautions physiques invalides');
     }
   }
+  if (migrated.profile.birthDate !== undefined
+      && (typeof migrated.profile.birthDate !== 'string' || ageGroupOf(migrated.profile.birthDate, todayISO()) === 'unknown')) {
+    throw new Error('Date de naissance invalide');
+  }
+  delete migrated.profile.derived; // donnée dérivée : jamais importée
   if (migrated.profile.body !== undefined) {
     const body = migrated.profile.body;
     if (!isPlainObject(body)

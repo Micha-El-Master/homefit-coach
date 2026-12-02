@@ -87,6 +87,12 @@
     <a id="recovery-link" data-physical-entry="activity" class="btn btn-outline" href="workout.html?s=R%C3%A9cup%C3%A9ration" style="display:none; margin-top:10px;">🧘 Séance de récupération (~8 min)</a>
   </div>
 
+  <div class="card" id="birth-prompt" style="display:none;" role="status">
+    <h2>Ta date de naissance</h2>
+    <p style="font-size:13px; margin:0 0 10px; line-height:1.5;">Elle permet d’adapter les exercices à ton âge. Sans elle, HomeFit te considère comme adulte.</p>
+    <a href="settings.html" class="btn btn-secondary" style="padding:10px; font-size:13px;">La renseigner dans les réglages</a>
+  </div>
+
   <div class="card" id="safety-dashboard-card" style="display:none; border:1.5px solid var(--primary);">
     <h2>Précautions prises en compte</h2>
     <p id="safety-dashboard-text" style="font-size:13px; margin:0 0 10px; line-height:1.5;"></p>
@@ -141,6 +147,8 @@
 <script src="js/analytics.js"></script>
 <script src="js/app.js"></script>
 <script>
+  // Moins de 18 ans (date de naissance) : page dédiée (échauffement et étirements seulement pour le moment).
+  if ((getProfile() || { derived: {} }).derived.ageGroup === 'minor') location.replace('mineurs.html');
   (async function showBackupReminder() {
     const sessions = getSessionLog().length;
     if (!sessions) return;
@@ -222,6 +230,7 @@
 
   finalizeChallenges();
   const profile = getProfile();
+  if (profile && !profile.birthDate) document.getElementById('birth-prompt').style.display = 'block';
   if (typeof getSafetyWarnings === 'function') {
     const safetyWarnings = getSafetyWarnings(profile).filter((warning) =>
       !warning.startsWith('Écoute ton corps')
@@ -290,7 +299,7 @@
   todayDuration.textContent = `⏱️ ${minutes} min · 📅 Cette semaine : ${week.sessionsThisWeek}/${week.targetSessionsPerWeek}`;
   todayCta.href = 'workout.html';
 
-  if (!policy.canStartTraining) {
+  if (!policy.canStartTraining && !policy.restrictedToRecovery) {
     // Entraînement interdit par la politique : ni séance, ni bonus, ni rattrapage, ni récupération proposés.
     todayTitle.textContent = 'Entraînement suspendu par précaution';
     todaySubtitle.textContent = 'Voir le message ci-dessous.';
@@ -322,7 +331,7 @@
   const DAY_SHORT = { 1: 'Lun', 2: 'Mar', 3: 'Mer', 4: 'Jeu', 5: 'Ven', 6: 'Sam', 0: 'Dim' };
   // Entraînement suspendu par la politique de sécurité : aucune séance n'est attendue, donc ni ❌ « manqué », ni 🔁 « rattrapage »,
   // ni 🏋️ « entraînement » sur les jours non faits (les séances déjà faites restent affichées).
-  const suspendedWeek = !policy.canStartTraining;
+  const suspendedWeek = !policy.canStartTraining && !policy.restrictedToRecovery;
   if (suspendedWeek) document.querySelector('.week-strip-legend').textContent = '✅ fait · ⏸️ suspendu par précaution · 😌 repos';
   document.getElementById('week-strip').innerHTML = plan.days
     .map((d) => {

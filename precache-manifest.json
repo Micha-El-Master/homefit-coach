@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "generation": "g-2bf81c1a122acb97",
+  "generation": "g-96a19e1b1b45a0ce",
   "safetyPolicyVersion": 1,
   "resources": [
     {
@@ -33,7 +33,7 @@
     },
     {
       "url": "dashboard.html",
-      "hash": "8bc8041346a15ae88d8aa9d7aa1cd45df2efbb4318eda8bf5ad66eb78b9195c3"
+      "hash": "8d8759bc00315ce15be3c234b5074d0696b2267735e42ba398958a62e10f7e2e"
     },
     {
       "url": "exercise.html",
@@ -333,15 +333,15 @@
     },
     {
       "url": "index.html",
-      "hash": "a6475813e802b558ba79987a9cf1c715f230d1c2d8d5c177cfa10bcd46a81d4d"
+      "hash": "ed6e5413dd38e03176cc3f131ba5557bb76b5c9d9bffbed67451ca37faa055b9"
     },
     {
       "url": "jeune.html",
-      "hash": "ba65b91b63d83ed144f40768dc4a226a29ad2ea68316690e558cf8e2c7ac064d"
+      "hash": "e97947bf083cf263c4ccd455079888603e248a3cefa35088bcb583065316bf57"
     },
     {
       "url": "js/analytics.js",
-      "hash": "1aeee917b6733547cac53b7c2dd8b2c6509cd30b29f86c7b20e4a28742f1b49b"
+      "hash": "8eefc9c8d05c53fa06405e13da47c4e0b09f17b20b5aceff66f9aeb1d3640737"
     },
     {
       "url": "js/app.js",
@@ -385,7 +385,7 @@
     },
     {
       "url": "js/safety-policy.js",
-      "hash": "c212c209909932f1de83ba1d90c8246a4a9c5ba18636341577d50430baa71e05"
+      "hash": "4989fe890aec90e6918c8dd25792ff056c801c65b618f0276bd873742422dce1"
     },
     {
       "url": "js/safety-ui.js",
@@ -405,7 +405,7 @@
     },
     {
       "url": "js/storage.js",
-      "hash": "25198eec914d0efd1bf3ae6903e20ea64e064f544621e2b85c397c08b5c4e243"
+      "hash": "0275c987cf88673bf9a6061dc3a5ed827977f97dddf9fcab03635bf8689b10cd"
     },
     {
       "url": "js/timer.js",
@@ -413,7 +413,7 @@
     },
     {
       "url": "js/workouts.js",
-      "hash": "9c71ecaff811d963ae7bc7f772b948335983953d4442058ef95c8556d0104631"
+      "hash": "abfa090147a7a39d4fca07b0d3c2ca115a17810fd0d0e5f7c6aa3d6d7d0337b0"
     },
     {
       "url": "kegel.html",
@@ -426,6 +426,10 @@
     {
       "url": "manifest.json",
       "hash": "f683861441bac2d42df58a792dd782bc2920d04705b9a5d992e79805cfcab7d7"
+    },
+    {
+      "url": "mineurs.html",
+      "hash": "e5ecf83afbaca154313ecce4116668fd838fc6a4567779ecdee85516444100c4"
     },
     {
       "url": "nutrition.html",
@@ -445,7 +449,7 @@
     },
     {
       "url": "settings.html",
-      "hash": "52365434b7cd42ddbf6fcb8ae980549024663073f3e792094a127e2ff909b134"
+      "hash": "21af5a1c43ec3ec216771eee1ca6750b196d53dd9ffb764151b3aed9e86ea7a8"
     },
     {
       "url": "test.html",
@@ -453,7 +457,7 @@
     },
     {
       "url": "workout.html",
-      "hash": "f02a65368d61b738aaef086c2bdb667d06ebbf313b70b503d3049f0b54c9d698"
+      "hash": "a7c43e593fec0b30fd1dee5c753c8ee6cfadb7a52dca29430b5536ccfe00d413"
     }
   ]
 }

@@ -255,8 +255,8 @@ test('série : les séries historiques ne sont pas modifiées (aucune donnée de
 
 const FAST = { fasts: [{ start: '2026-10-14', days: 3 }] }; // jeûne 14-16/10, reprise 17-18/10, veille 13/10
 
-test('jeûne : aucune règle médicale propre au jeûne dans le moteur de sécurité', () => {
-  ['js/safety-policy.js', 'js/safety.js', 'js/safety-intensity.js', 'js/safety-ui.js'].forEach((f) => assert.ok(!/jeûne|jeune|fast/i.test(read(f)), f));
+test('jeûne : les règles de jeûne (lot 2) vivent uniquement dans la politique centrale, pas dans les autres composants de sécurité', () => {
+  ['js/safety.js', 'js/safety-intensity.js', 'js/safety-ui.js'].forEach((f) => assert.ok(!/jeûne|jeune|fast/i.test(read(f)), f));
 });
 
 test('jeûne : un jour de jeûne, la récupération n\'est jamais proposée si l\'entraînement est bloqué ; elle l\'est sinon', () => {

@@ -41,6 +41,7 @@ async function openOnboardingQuestionnaire(page) {
 
 async function finishOnboarding(page) {
   await page.getByLabel('Ton prénom').fill('Alex');
+  await page.getByLabel('Ta date de naissance').fill('1990-06-15');
   await page.getByRole('radio', { name: 'Améliorer ma forme' }).click();
   await page.getByRole('radio', { name: 'Débutant' }).click();
   await page.getByRole('button', { name: 'Commencer mon programme' }).click();

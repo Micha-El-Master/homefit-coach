@@ -368,7 +368,11 @@ function getRecoveryWorkout(profile = getProfile()) {
   const safe = blocked
     ? { exercises: [], removed: [], added: [], status: 'impossible' }
     : enforceSafeExercises(RECOVERY_ROUTINE.map((ex) => ({ ...ex })), profile, policy);
-  const safetyNote = blocked ? safetyPolicyNote(policy) : describeSafetyEnforcement(safe);
+  // Quand seule la récupération est possible (mineur, jeûne avec précautions), la raison est rappelée dans la séance.
+  const restrictionNote = policy.restrictedToRecovery
+    ? policy.messages.filter((m) => m.id === 'minor-warmup-stretch-only' || m.id === 'fast-no-effort').map((m) => m.text).join(' ')
+    : '';
+  const safetyNote = blocked ? safetyPolicyNote(policy) : [restrictionNote, describeSafetyEnforcement(safe)].filter(Boolean).join(' ');
   return {
     type: 'training',
     recovery: true,
@@ -399,6 +403,8 @@ function getTodayWorkout(profile, title) {
   // 1. La politique de sécurité est évaluée en premier, à chaque génération (jamais une ancienne décision).
   const policy = evaluateSafetyPolicy(profile, { action: 'start-training' });
   const fastPhase = fastPhaseOn(todayISO());
+  // Seule la récupération est autorisée (mineur : échauffement et étirements ; jeûne avec précautions) : elle remplace la séance.
+  if (!policy.canStartTraining && policy.canOfferRecovery) return getRecoveryWorkout(profile);
   if (!policy.canStartTraining) {
     // Entraînement interdit : aucun exercice n'est généré (ni séance, ni progression, ni adaptation possible ensuite).
     return {

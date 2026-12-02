@@ -28,6 +28,12 @@
       <input class="form-input" type="text" id="name" placeholder="Jean" autocomplete="given-name" required />
     </div>
 
+    <div class="form-group">
+      <label for="birthdate">Ta date de naissance</label>
+      <input class="form-input" type="date" id="birthdate" autocomplete="bday" min="1900-01-01" required />
+      <p style="font-size:12px; color:var(--text-muted); margin:6px 0 0;">Elle reste sur ton appareil et sert à adapter les exercices à ton âge. Pour les moins de 18 ans, seuls l’échauffement et les étirements sont proposés pour le moment.</p>
+    </div>
+
     <fieldset class="form-group" style="border:none; padding:0; margin:0 0 16px;">
       <legend style="font-weight:600; margin-bottom:6px; font-size:14px; padding:0;">Ton objectif</legend>
       <div class="option-grid" id="goal-options" role="radiogroup" aria-label="Ton objectif">
@@ -218,9 +224,15 @@
       return;
     }
 
+    const birthDate = document.getElementById('birthdate').value;
+    if (!birthDate || ageGroupOf(birthDate) === 'unknown') {
+      showError('Merci de renseigner ta date de naissance (une date valide, dans le passé).');
+      return;
+    }
+
     const wantsTest = selectedLevel === 'test';
     // Niveau provisoire « débutant » tant que le test n'est pas terminé : on commence tout petit.
-    const profile = { name, goal: selectedGoal, level: wantsTest ? 'debutant' : selectedLevel, startDate: todayISO() };
+    const profile = { name, goal: selectedGoal, level: wantsTest ? 'debutant' : selectedLevel, startDate: todayISO(), birthDate };
     if (cohort) {
       profile.cohort = cohort.date;
       if (cohort.future) profile.startDate = cohort.date;
@@ -228,7 +240,10 @@
 
     const weight = Number(document.getElementById('b-weight').value);
     const height = Number(document.getElementById('b-height').value);
-    const age = Number(document.getElementById('b-age').value);
+    const ageFromBirth = ageOnDate(birthDate, todayISO());
+    const typedAge = Number(document.getElementById('b-age').value);
+    // L'âge issu de la date de naissance complète le calcul des besoins seulement si le poids et la taille sont donnés.
+    const age = typedAge || (weight && height && ageFromBirth >= 14 && ageFromBirth <= 90 ? ageFromBirth : 0);
     if (weight || height || age) {
       if (!weight || !height || !age) {
         showError('Pour calculer tes besoins, renseigne le poids, la taille et l’âge (ou laisse les trois vides).');

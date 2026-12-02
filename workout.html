@@ -374,6 +374,7 @@
       startBtn.disabled = true;
       startBtn.textContent = 'Séance indisponible avec tes précautions';
     }
+    if (today.policy && today.policy.restrictedToRecovery) document.getElementById('session-picker').style.display = 'none'; // une seule séance possible
     document.getElementById('adjust-easier').style.display = evaluateSafetyPolicy(getProfile(), { action: 'adjust-up' }).allowed ? '' : 'none';
 
     document.getElementById('exercise-list').addEventListener('click', (e) => {
