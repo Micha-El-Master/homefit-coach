@@ -74,6 +74,12 @@ Object.assign(SAFETY_EXERCISE_DATA, {
   'etirement-pectoraux': { restrictions: ['shoulders'], alternatives: ['respiration-profonde'] },
   'etirement-epaules': { restrictions: ['shoulders'], alternatives: ['respiration-profonde'] },
   'genoux-hauts': { restrictions: ['knees', 'balance', 'mobility'], alternatives: ['respiration-profonde'] },
+  // Exercices d'équilibre (seniors) : écartés dès que « équilibre » est déclaré (ils en demandent), l'assis-debout aussi pour genoux / mobilité.
+  'appui-une-jambe': { restrictions: ['balance'], alternatives: ['respiration-profonde'] },
+  'marche-talon-pointe': { restrictions: ['balance'], alternatives: ['respiration-profonde'] },
+  'transfert-poids': { restrictions: ['balance'], alternatives: ['respiration-profonde'] },
+  'leve-genou-appui': { restrictions: ['balance', 'knees'], alternatives: ['respiration-profonde'] },
+  'assis-debout-lent': { restrictions: ['knees', 'mobility', 'balance'], alternatives: ['respiration-profonde'] },
 });
 
 // Une séance ne descend jamais sous ce nombre d'exercices : on la complète avec des mouvements doux compatibles.
@@ -400,8 +406,8 @@ function enforceSafeExercises(exercises, profile, policy = null, min = SAFETY_MI
 
   // Politique de sécurité (sous-lot 0b-2) : plafond d'intensité. Un exercice « unknown » compte comme « high ».
   // Un exercice écarté pour son intensité est remplacé par une alternative DÉJÀ documentée, compatible et autorisée.
-  if (policy && typeof isExerciseIntensityAllowed === 'function') {
-    const allowedByPolicy = (id) => isExerciseIntensityAllowed(id, policy.maxIntensity);
+  if (policy && typeof isExerciseAllowedByPolicy === 'function') {
+    const allowedByPolicy = (id) => isExerciseAllowedByPolicy(id, policy);
     const kept = [];
     const present = new Set(safe.map((exercise) => exercise.id));
     safe.forEach((exercise) => {

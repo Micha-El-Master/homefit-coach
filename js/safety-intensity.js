@@ -31,6 +31,11 @@ const SAFETY_INTENSITY_REGISTRY = {
   'squat-jump': { intensity: 'high', decision: 'confirmed', ...SAFETY_OWNER_VALIDATION, basis: '8,0–11,0 METs (code 02214) : pliométrie des membres inférieurs (≥ 6 METs).', professionalReview: SAFETY_REVIEW_BOTH },
   'jumping-jacks': { intensity: 'high', decision: 'confirmed', ...SAFETY_OWNER_VALIDATION, basis: '7,5–8,0 METs (code 02020) : cardio avec sauts continus.', professionalReview: SAFETY_REVIEW_BOTH },
   'genoux-hauts': { intensity: 'high', decision: 'classified', ...SAFETY_OWNER_VALIDATION, basis: '7,0–8,0 METs (code 02020, course sur place) : fréquence cardiaque élevée.', professionalReview: SAFETY_REVIEW_BOTH },
+  'appui-une-jambe': { intensity: 'low', decision: 'classified', ...SAFETY_OWNER_VALIDATION, basis: '~2,0–2,5 METs (estimation d’après le Compendium 2024, activités d’équilibre et de mobilité légère) : appui statique, sans impact.', professionalReview: SAFETY_REVIEW_BOTH },
+  'marche-talon-pointe': { intensity: 'low', decision: 'classified', ...SAFETY_OWNER_VALIDATION, basis: '~2,0–2,5 METs (estimation, marche très lente) : déplacement lent sans impact.', professionalReview: SAFETY_REVIEW_BOTH },
+  'transfert-poids': { intensity: 'low', decision: 'classified', ...SAFETY_OWNER_VALIDATION, basis: '~2,0 METs (estimation, mobilité légère) : déplacement du poids sans levée de pied.', professionalReview: SAFETY_REVIEW_BOTH },
+  'leve-genou-appui': { intensity: 'low', decision: 'classified', ...SAFETY_OWNER_VALIDATION, basis: '~2,0–2,5 METs (estimation) : levée de genou lente en appui, sans impact.', professionalReview: SAFETY_REVIEW_BOTH },
+  'assis-debout-lent': { intensity: 'low', decision: 'classified', ...SAFETY_OWNER_VALIDATION, basis: '~2,5 METs (estimation, répétitions lentes depuis une chaise) : effort léger, à confirmer par la supervision professionnelle.', professionalReview: SAFETY_REVIEW_BOTH },
   pompes: { intensity: 'moderate', decision: 'classified', ...SAFETY_OWNER_VALIDATION, basis: '3,8–5,0 METs (codes 02022 / 02057) : callisthénie modérée au poids du corps.', professionalReview: SAFETY_REVIEW_BOTH },
   'pike-pushup': { intensity: 'high', decision: 'classified', ...SAFETY_OWNER_VALIDATION, basis: '~6,0–7,5 METs (code 02020) : inversion et charge élevée sur les épaules.', professionalReview: SAFETY_REVIEW_BOTH },
   'dips-chaise': { intensity: 'moderate', decision: 'classified', ...SAFETY_OWNER_VALIDATION, basis: '3,8–5,0 METs (code 02022) : renforcement ciblé triceps et épaules.', professionalReview: SAFETY_REVIEW_BOTH },
@@ -76,6 +81,13 @@ function isIntensityLevelAllowed(level, maxIntensity) {
 
 function isExerciseIntensityAllowed(exerciseId, maxIntensity) {
   return isIntensityLevelAllowed(getExerciseIntensity(exerciseId).intensity, maxIntensity);
+}
+
+// Même décision, avec les exceptions nominatives de la politique (`policy.intensityExceptions`, ex. échauffement des mineurs).
+function isExerciseAllowedByPolicy(exerciseId, policy) {
+  if (!policy) return true;
+  if (Array.isArray(policy.intensityExceptions) && policy.intensityExceptions.includes(exerciseId)) return true;
+  return isExerciseIntensityAllowed(exerciseId, policy.maxIntensity);
 }
 
 // Exercices dont la classification n'est pas validée (aucun aujourd'hui) : pour la documentation et les tests.

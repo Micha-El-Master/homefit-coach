@@ -205,6 +205,18 @@ const RECOVERY_ROUTINE = [
   { id: 'posture-enfant', sets: 1, holdSeconds: 60 },
 ];
 
+// Routine des moins de 18 ans : échauffement puis étirements (voir la politique : exceptions nominatives d'intensité).
+// Exercices d'équilibre des 65 ans et plus (voir la politique : `balanceExercises`), dans l'ordre de préférence.
+const BALANCE_ROUTINE = [
+  { id: 'transfert-poids', sets: 2, holdSeconds: 30 },
+  { id: 'appui-une-jambe', sets: 2, holdSeconds: 30 },
+  { id: 'assis-debout-lent', sets: 2, reps: 8 },
+  { id: 'marche-talon-pointe', sets: 2, holdSeconds: 30 },
+  { id: 'leve-genou-appui', sets: 2, reps: 8 },
+];
+
+const MINOR_ROUTINE = [...WARMUP_ROUTINE, ...COOLDOWN_ROUTINE];
+
 const SESSION_CYCLE = WEEK_PROGRAM.filter((d) => d.type === 'training');
 
 function getNextSessionTitle() {
@@ -308,7 +320,7 @@ function isFeasible(id, equipment) {
 // `policy` (facultative) : ni un remplaçant au-dessus du plafond d'intensité.
 function applyEquipment(exercises, equipment, profile = null, policy = null) {
   const isSafe = (id) => (!profile || typeof evaluateExerciseCompatibility !== 'function' || evaluateExerciseCompatibility(id, profile).compatible)
-    && (!policy || typeof isExerciseIntensityAllowed !== 'function' || isExerciseIntensityAllowed(id, policy.maxIntensity));
+    && (!policy || typeof isExerciseAllowedByPolicy !== 'function' || isExerciseAllowedByPolicy(id, policy));
   const out = [];
   let replaced = 0;
   let dropped = 0;
@@ -367,7 +379,7 @@ function getRecoveryWorkout(profile = getProfile()) {
   const blocked = !policy.canOfferRecovery;
   const safe = blocked
     ? { exercises: [], removed: [], added: [], status: 'impossible' }
-    : enforceSafeExercises(RECOVERY_ROUTINE.map((ex) => ({ ...ex })), profile, policy);
+    : enforceSafeExercises((policy.minorMode ? MINOR_ROUTINE : RECOVERY_ROUTINE).map((ex) => ({ ...ex })), profile, policy);
   // Quand seule la récupération est possible (mineur, jeûne avec précautions), la raison est rappelée dans la séance.
   const restrictionNote = policy.restrictedToRecovery
     ? policy.messages.filter((m) => m.id === 'minor-warmup-stretch-only' || m.id === 'fast-no-effort').map((m) => m.text).join(' ')
@@ -377,7 +389,7 @@ function getRecoveryWorkout(profile = getProfile()) {
     type: 'training',
     recovery: true,
     title: RECOVERY_TITLE,
-    subtitle: 'Mobilité et étirements doux',
+    subtitle: policy.minorMode ? 'Échauffement et étirements' : 'Mobilité et étirements doux',
     week: 1,
     mode: 'standard',
     phase: { deload: false, label: null },
@@ -443,6 +455,16 @@ function getTodayWorkout(profile, title) {
     equipped.exercises = topUp.exercises;
     filled = topUp.added;
   }
+  // Exercices d'équilibre (65 ans et plus) : ajoutés après la séance, avec les mêmes garde-fous que tout exercice
+  // (précaution « équilibre » ou « genoux » déclarée : écartés ; plafond d'intensité respecté).
+  let balanceAdded = 0;
+  if (policy.balanceExercises > 0) {
+    const present = new Set(equipped.exercises.map((ex) => ex.id));
+    const wanted = BALANCE_ROUTINE.filter((ex) => !present.has(ex.id)).map((ex) => ({ ...ex }));
+    const safeBalance = enforceSafeExercises(wanted, profile, policy, 0).exercises.slice(0, policy.balanceExercises);
+    equipped.exercises = equipped.exercises.concat(safeBalance);
+    balanceAdded = safeBalance.length;
+  }
   // Verrou final, après le complément de mouvements doux : la séance retournée respecte toujours les précautions.
   // 6. Dernière vérification de sécurité.
   const finalGuard = enforceSafeExercises(equipped.exercises, profile, policy);
@@ -462,6 +484,9 @@ function getTodayWorkout(profile, title) {
     const removed = safetyResult.blocked + safetyResult.unknown - safetyResult.replaced;
     if (removed > 0) safetyParts.push(`${removed} exercice${removed > 1 ? 's' : ''} retiré${removed > 1 ? 's' : ''} pour prudence`);
     safetyNote = `Précautions prises en compte : ${safetyParts.join(', ')}.`;
+  }
+  if (balanceAdded) {
+    safetyNote = `${safetyNote ? safetyNote + ' ' : ''}${balanceAdded} exercice${balanceAdded > 1 ? 's' : ''} d'équilibre ajouté${balanceAdded > 1 ? 's' : ''} : fais-le${balanceAdded > 1 ? 's' : ''} près d'un appui (chaise stable ou mur).`;
   }
   if (filled) {
     safetyNote = `${safetyNote ? safetyNote + ' ' : 'Précautions prises en compte : '}${filled} mouvement${filled > 1 ? 's' : ''} doux ajouté${filled > 1 ? 's' : ''} pour garder une séance complète.`;

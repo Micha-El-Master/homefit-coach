@@ -51,7 +51,9 @@ test('mineur : le tableau de bord mène à la page « Pour ton âge » ; seule l
   const ids = await page.evaluate(() => today.exercises.map((e) => e.id));
   expect(ids.length).toBeGreaterThan(0);
   expect(ids).not.toContain('pompes');
-  expect(ids).not.toContain('jumping-jacks');
+  expect(ids).toContain('jumping-jacks');
+  expect(ids).toContain('genoux-hauts');
+  expect(ids).not.toContain('burpees');
   await expect(page.locator('#start-btn')).toBeEnabled();
 });
 
@@ -112,3 +114,17 @@ test('jeûne de 3 jours + avis professionnel : récupération douce seulement, s
   expect(await page.evaluate(() => today.recovery)).toBe(true);
   await expect(page.locator('#start-btn')).toBeEnabled();
 });
+
+test('75 ans et plus : exercices d\'équilibre dessinés, avec rappel de l\'appui, et séance peu intense', async ({ page }) => {
+  await seed(page, { birthDate: yearsAgo(80) });
+  await page.goto('workout.html');
+  const ids = await page.evaluate(() => today.exercises.map((e) => e.id));
+  expect(ids.filter((id) => ['transfert-poids', 'appui-une-jambe', 'assis-debout-lent'].includes(id))).toHaveLength(3);
+  await expect(page.locator('body')).toContainText('près d\'un appui');
+  expect(await noHorizontalScroll(page)).toBe(true);
+  await page.goto('exercise.html?id=appui-une-jambe');
+  await expect(page.locator('.exo-drawn svg')).toHaveCount(2);
+  await expect(page.locator('body')).toContainText('chaise');
+  expect(await noHorizontalScroll(page)).toBe(true);
+});
+

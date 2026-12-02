@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "generation": "g-96a19e1b1b45a0ce",
+  "generation": "g-6179d34c5fbdcae2",
   "safetyPolicyVersion": 1,
   "resources": [
     {
@@ -361,11 +361,11 @@
     },
     {
       "url": "js/exercises.js",
-      "hash": "767198c2fe0592777c45a7f5ddbea92d90361f83aaca7a5305c0dbf516ad4371"
+      "hash": "4b1ae2c9825c6e2e3efc75fe8e5d6c302b84c82410c0b054b668cfc01c4697aa"
     },
     {
       "url": "js/illustrations.js",
-      "hash": "1bdae383c66bd5306df05378d90ce5cdf85644d3e7a034969f438d63199c51c0"
+      "hash": "dc0a20fe80f1ad723263b7f974179ec3bcdc61144947496f0bde1cd9d8486cc5"
     },
     {
       "url": "js/meals.js",
@@ -381,11 +381,11 @@
     },
     {
       "url": "js/safety-intensity.js",
-      "hash": "ab5b83309832fd6ff27a06e13b9708443dd66dfd7dd2ac0a73940b33fdb9909e"
+      "hash": "f02e73cc52f0ff349b6557f39b762a0cfb75ed8cab782f06ad3c1489f10311de"
     },
     {
       "url": "js/safety-policy.js",
-      "hash": "4989fe890aec90e6918c8dd25792ff056c801c65b618f0276bd873742422dce1"
+      "hash": "e2545ecfb963b7bbbb8e5f4b9ef72634714a5e31c9cae15d743687af1b60e854"
     },
     {
       "url": "js/safety-ui.js",
@@ -393,7 +393,7 @@
     },
     {
       "url": "js/safety.js",
-      "hash": "237018760eb03f2f1309034b4e803345b7d6b9a2e0353b318a201d4719876328"
+      "hash": "8bad85b29b1c418a130eb2874e9368aa36c7586402854d9db83bca4795378aba"
     },
     {
       "url": "js/sharecard.js",
@@ -405,7 +405,7 @@
     },
     {
       "url": "js/storage.js",
-      "hash": "0275c987cf88673bf9a6061dc3a5ed827977f97dddf9fcab03635bf8689b10cd"
+      "hash": "524adbc6775a956bad0dd54ecf7e1526d5da57c17201f93658397271ffb09005"
     },
     {
       "url": "js/timer.js",
@@ -413,7 +413,7 @@
     },
     {
       "url": "js/workouts.js",
-      "hash": "abfa090147a7a39d4fca07b0d3c2ca115a17810fd0d0e5f7c6aa3d6d7d0337b0"
+      "hash": "4c6f86d78ec22ed34c3a2898f2a053dc6ab8b27540ab7f91ee8f7b3030e97e8d"
     },
     {
       "url": "kegel.html",
@@ -421,7 +421,7 @@
     },
     {
       "url": "library.html",
-      "hash": "d6e315ea5dba16565792e922eb63977fa5548c752c164e15d1cdc6cc5c6a2172"
+      "hash": "5434b3af0a9deee125d78fdef8ef70770f16c702aaf22644e9c7b54353074e94"
     },
     {
       "url": "manifest.json",

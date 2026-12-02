@@ -227,7 +227,7 @@ test('intégrité : chaque exercice avec photo a sa miniature pour la bibliothè
 test('intégrité : chaque exercice dessiné a deux positions, un texte alternatif et ne chevauche pas une photo', () => {
   const app = createApp();
   const drawn = app.run('Object.keys(DRAWN_EXERCISES)');
-  assert.deepStrictEqual(drawn.sort(), ['etirement-ischios', 'etirement-pectoraux', 'etirement-quadriceps', 'genoux-hauts', 'jumping-jacks', 'rotations-hanches']);
+  assert.deepStrictEqual(drawn.sort(), ['appui-une-jambe', 'assis-debout-lent', 'etirement-ischios', 'etirement-pectoraux', 'etirement-quadriceps', 'genoux-hauts', 'jumping-jacks', 'leve-genou-appui', 'marche-talon-pointe', 'rotations-hanches', 'transfert-poids']);
   for (const id of drawn) {
     assert.ok(app.run(`EXERCISES[${JSON.stringify(id)}]`), `${id} existe dans le catalogue`);
     assert.strictEqual(app.run(`DRAWN_EXERCISES[${JSON.stringify(id)}].frames.length`), 2, id);
