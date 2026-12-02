@@ -41,6 +41,7 @@ const SAFETY_POLICY_ACTIONS = [
 // Niveaux, du moins au plus restrictif.
 const SAFETY_POLICY_TIERS = ['clear', 'caution', 'restricted', 'blocked'];
 const SAFETY_PHYSICAL_LIMITATIONS = ['knees', 'back', 'shoulders', 'balance', 'mobility'];
+const SAFETY_MINOR_WARMUP_EXCEPTIONS = ['genoux-hauts', 'jumping-jacks'];
 const SAFETY_CYCLE_MODES = ['standard', 'maintenance', 'phase2'];
 // Adaptations du coach connues : ce sont toutes des réductions ou des substitutions (jamais une augmentation).
 const SAFETY_KNOWN_ADAPTATIONS = ['reduce-sets', 'light', 'shorter-rest', 'no-equipment', 'mini', 'comeback', 'swap-categories'];
@@ -133,12 +134,22 @@ const SAFETY_POLICY_PARAMETERS = {
     needs: 'médical', question: 'M7/M8', professionalReview: SAFETY_REVIEW_HEALTH,
   },
   'minor-warmup-stretch-only': {
-    rule: 'Moins de 18 ans (selon la naissance saisie) : seuls l’échauffement et les étirements sont proposés ; aucune séance, aucun défi, aucun jeûne, aucun envoi de statistiques, le temps que des recherches soient menées. Naissance non renseignée : traitée comme adulte (invitation à la renseigner).',
+    rule: 'Moins de 18 ans (selon la naissance saisie) : seuls l’échauffement (dont « genoux hauts » et « jumping jacks », exceptions nominatives si aucune autre restriction d’intensité) et les étirements sont proposés ; aucune séance, aucun défi, aucun jeûne, aucun envoi de statistiques, le temps que des recherches soient menées. Naissance non renseignée : traitée comme adulte (invitation à la renseigner).',
     decision: 'modified', ...SAFETY_OWNER_VALIDATION,
     needs: 'sport + médical', question: 'lot 2 (âge)', professionalReview: SAFETY_REVIEW_BOTH,
   },
   'senior-moderate-cap': {
-    rule: 'À partir de 65 ans : aucune intensité supérieure à « moderate » (moins de 6 METs). Une orientation progressive vers des exercices d’équilibre avec l’âge est prévue, mais aucun exercice d’équilibre n’est encore proposé.',
+    rule: 'De 65 à 74 ans : aucune intensité supérieure à « moderate » (moins de 6 METs).',
+    decision: 'modified', ...SAFETY_OWNER_VALIDATION,
+    needs: 'sport + médical', question: 'lot 2 (âge)', professionalReview: SAFETY_REVIEW_BOTH,
+  },
+  'elder-low-cap': {
+    rule: 'À partir de 75 ans : aucune intensité supérieure à « low » (moins de 3 METs).',
+    decision: 'modified', ...SAFETY_OWNER_VALIDATION,
+    needs: 'sport + médical', question: 'lot 2 (âge)', professionalReview: SAFETY_REVIEW_BOTH,
+  },
+  'age-balance-block': {
+    rule: 'Exercices d’équilibre (appui sur une jambe, marche talon-pointe, transfert de poids, lever de genou en appui, assis-debout lent), toujours avec un appui : 2 par séance de 65 à 74 ans, 3 par séance dès 75 ans, écartés si la précaution « équilibre » est déclarée ; jamais dans la récupération.',
     decision: 'modified', ...SAFETY_OWNER_VALIDATION,
     needs: 'sport + médical', question: 'lot 2 (âge)', professionalReview: SAFETY_REVIEW_BOTH,
   },
@@ -197,6 +208,14 @@ const SAFETY_POLICY_MESSAGES = {
   'senior-moderate-cap': {
     severity: 'caution',
     text: 'À partir de 65 ans, HomeFit ne propose que des exercices peu intenses ou d’intensité modérée.',
+  },
+  'elder-low-cap': {
+    severity: 'caution',
+    text: 'À partir de 75 ans, HomeFit ne propose que des exercices peu intenses, avec des exercices d’équilibre à faire près d’un appui (chaise stable ou mur).',
+  },
+  'age-balance-block': {
+    severity: 'caution',
+    text: 'Des exercices d’équilibre sont ajoutés à ta séance : fais-les toujours près d’un appui (chaise stable ou mur).',
   },
   'fast-low-intensity': {
     severity: 'caution',
@@ -324,9 +343,13 @@ function evaluateSafetyPolicy(profile, context) {
 
   // G — âge et jeûne : informations dérivées par la couche de stockage (`profile.derived`), jamais lues depuis une horloge ici.
   const derived = profile !== null && typeof profile === 'object' && profile.derived !== null && typeof profile.derived === 'object' ? profile.derived : {};
-  const ageGroup = ['minor', 'adult', 'senior'].includes(derived.ageGroup) ? derived.ageGroup : 'unknown';
+  const ageGroup = ['minor', 'adult', 'senior', 'elder'].includes(derived.ageGroup) ? derived.ageGroup : 'unknown';
   const minorMode = ageGroup === 'minor';
+  // Exceptions nominatives au plafond d'intensité : échauffement des mineurs (« genoux hauts », « jumping jacks »), seulement si aucune
+  // autre restriction d'intensité ne s'applique (questionnaire renseigné, pas d'avis professionnel).
+  const intensityExceptions = [];
   if (minorMode) {
+    if (maxIntensity === 'high') intensityExceptions.push(...SAFETY_MINOR_WARMUP_EXCEPTIONS);
     reasons.push('minor-warmup-stretch-only');
     raise('restricted');
     canStartTraining = false;
@@ -337,7 +360,19 @@ function evaluateSafetyPolicy(profile, context) {
     reasons.push('senior-moderate-cap');
     maxIntensity = safetyCapIntensity(maxIntensity, 'moderate');
     addMessage('senior-moderate-cap');
+    addMessage('age-balance-block');
     addPending('senior-moderate-cap');
+  } else if (ageGroup === 'elder') {
+    reasons.push('elder-low-cap');
+    maxIntensity = safetyCapIntensity(maxIntensity, 'low');
+    addMessage('elder-low-cap');
+    addPending('elder-low-cap');
+  }
+  // Exercices d'équilibre : nombre par séance selon l'âge (ajoutés par le générateur de séances, jamais dans la récupération).
+  const balanceExercises = ageGroup === 'elder' ? 3 : ageGroup === 'senior' ? 2 : 0;
+  if (balanceExercises > 0) {
+    reasons.push('age-balance-block');
+    addPending('age-balance-block');
   }
   const fast = derived.fast !== null && typeof derived.fast === 'object' ? derived.fast : null;
   const fastDays = fast && Number.isInteger(fast.days) ? fast.days : 0;
@@ -397,7 +432,7 @@ function evaluateSafetyPolicy(profile, context) {
     // Un exercice absent des données de sécurité n'est jamais autorisé (une donnée inconnue n'est pas une autorisation implicite).
     if (typeof id !== 'string' || !id || !Object.prototype.hasOwnProperty.call(SAFETY_EXERCISE_DATA, id)) return 'exercise-unknown';
     if (!evaluateExerciseCompatibility(id, profile).compatible) return `exercise-incompatible:${id}`;
-    if (!isExerciseIntensityAllowed(id, maxIntensity)) return `exercise-intensity:${id}`;
+    if (!intensityExceptions.includes(id) && !isExerciseIntensityAllowed(id, maxIntensity)) return `exercise-intensity:${id}`;
     return null;
   };
 
@@ -482,6 +517,8 @@ function evaluateSafetyPolicy(profile, context) {
     canOfferRecovery,
     requiresAcknowledgement,
     maxIntensity,
+    intensityExceptions,
+    balanceExercises,
     allowIncrease,
     allowPhase2,
     allowAdjustUp,

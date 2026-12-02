@@ -24,6 +24,8 @@ test('âge : groupes calculés au jour près (17 ans 364 jours = mineur, 18 ans 
   assert.strictEqual(g('2008-10-15'), 'adult'); // 18 ans aujourd'hui
   assert.strictEqual(g('1961-10-16'), 'adult'); // 64 ans
   assert.strictEqual(g('1961-10-15'), 'senior'); // 65 ans aujourd'hui
+  assert.strictEqual(g('1952-10-16'), 'senior'); // 74 ans
+  assert.strictEqual(g('1951-10-15'), 'elder'); // 75 ans aujourd'hui
   ['2026-10-16', 'abc', null, undefined, 20080101, '2008-13-40', '1800-01-01'].forEach((bad) => assert.strictEqual(g(bad), 'unknown', String(bad)));
 });
 
@@ -56,13 +58,32 @@ test('mineur : aucun entraînement, récupération (échauffement et étirements
   assert.ok(w.exercises.length > 0);
   assert.ok(/échauffement et d’étirement/.test(w.safetyNote));
   const ids = w.exercises.map((e) => e.id);
-  ['pompes', 'squat', 'burpees', 'jumping-jacks', 'genoux-hauts'].forEach((id) => assert.ok(!ids.includes(id), id));
+  ['pompes', 'squat', 'burpees', 'mountain-climbers', 'squat-jump'].forEach((id) => assert.ok(!ids.includes(id), id));
+  // exceptions décidées par le propriétaire : « genoux hauts » et « jumping jacks » dans l'échauffement
+  assert.deepStrictEqual(p.intensityExceptions, ['genoux-hauts', 'jumping-jacks']);
+  ['genoux-hauts', 'jumping-jacks'].forEach((id) => assert.ok(ids.includes(id), id));
   for (const action of ['start-training', 'swap', 'adjust-up', 'coach-adapt']) {
     assert.strictEqual(policy(a, { action, exerciseId: 'pompes', adaptation: { type: 'light' } }).allowed, false, action);
   }
   assert.strictEqual(policy(a, { action: 'start-recovery' }).allowed, true);
   assert.strictEqual(policy(a, { action: 'start-activity', activity: 'kegel' }).allowed, false);
   assert.strictEqual(policy(a, { action: 'start-activity', activity: 'hydration' }).allowed, true);
+});
+
+test('mineur : les exceptions d\'échauffement disparaissent dès qu\'une autre restriction d\'intensité s\'applique', () => {
+  for (const profile of [{ safety: declared(['professional_advice']) }, { safety: { status: 'unanswered', responded: false, limitations: [] } }]) {
+    const a = app({ birthDate: '2010-05-05', ...profile });
+    assert.deepStrictEqual(policy(a).intensityExceptions, []);
+    const ids = a.run('getTodayWorkout(getProfile()).exercises.map((e) => e.id)');
+    ['genoux-hauts', 'jumping-jacks'].forEach((id) => assert.ok(!ids.includes(id), id));
+  }
+  // précaution « genoux » : le filtre de compatibilité écarte quand même les sauts
+  const knees = app({ birthDate: '2010-05-05', safety: declared(['knees']) });
+  assert.ok(!knees.run('getTodayWorkout(getProfile()).exercises.map((e) => e.id)').includes('jumping-jacks'));
+  // la séance d'un adulte n'est pas concernée
+  assert.deepStrictEqual(policy(app({ birthDate: '1990-01-01' })).intensityExceptions, []);
+  // l'exception ne vaut pas pour un swap ou une séance d'effort
+  assert.strictEqual(policy(app({ birthDate: '2010-05-05' }), { action: 'swap', exerciseId: 'jumping-jacks' }).allowed, false);
 });
 
 test('mineur + symptômes thoraciques : tout reste bloqué, récupération comprise', () => {
@@ -83,14 +104,15 @@ test('mineur : le jeûne n\'est ni ajouté ni pris en compte, Analytics refusé 
   assert.strictEqual(a.run('analyticsGetState().consent'), false);
 });
 
-test('senior (65 ans et plus) : plafond « modérée », message, progression inchangée', () => {
-  const a = app({ birthDate: '1950-01-01' });
+test('senior (65 à 74 ans) : plafond « modérée », message, progression inchangée', () => {
+  const a = app({ birthDate: '1956-01-01' });
   const p = policy(a);
   assert.strictEqual(p.ageGroup, 'senior');
   assert.strictEqual(p.maxIntensity, 'moderate');
   assert.strictEqual(p.canStartTraining, true);
   assert.strictEqual(p.tier, 'clear');
   assert.ok(p.messages.some((m) => m.id === 'senior-moderate-cap'));
+  assert.strictEqual(p.balanceExercises, 2);
   const ids = a.run('getTodayWorkout(getProfile()).exercises.map((e) => e.id)');
   ['burpees', 'mountain-climbers', 'star-jump', 'squat-jump', 'jumping-jacks', 'genoux-hauts', 'pike-pushup'].forEach((id) => assert.ok(!ids.includes(id), id));
   // adulte de moins de 65 ans : aucun plafond
@@ -98,7 +120,7 @@ test('senior (65 ans et plus) : plafond « modérée », message, progression in
 });
 
 test('senior + avis professionnel : le plafond le plus bas l\'emporte', () => {
-  assert.strictEqual(policy(app({ birthDate: '1950-01-01', safety: declared(['professional_advice']) })).maxIntensity, 'low');
+  assert.strictEqual(policy(app({ birthDate: '1956-01-01', safety: declared(['professional_advice']) })).maxIntensity, 'low');
 });
 
 test('jeûne : plus de 24 h = intensité faible pendant le jeûne ; 1 jour = inchangé', () => {
@@ -164,4 +186,48 @@ test('export / import : la date de naissance est validée, `derived` n\'est jama
   }
   const kept = a.run(`validateImportData(${J({ ...data, profile: { ...data.profile, derived: { ageGroup: 'minor' } } })}).profile.derived`);
   assert.strictEqual(kept, undefined);
+});
+
+const BALANCE = ['transfert-poids', 'appui-une-jambe', 'assis-debout-lent', 'marche-talon-pointe', 'leve-genou-appui'];
+const idsOf = (a) => a.run('getTodayWorkout(getProfile()).exercises.map((e) => e.id)');
+
+test('75 ans et plus : plafond « faible », 3 exercices d\'équilibre ; 65 à 74 ans : 2 ; adulte : aucun', () => {
+  const elder = app({ birthDate: '1948-01-01' });
+  const p = policy(elder);
+  assert.strictEqual(p.ageGroup, 'elder');
+  assert.strictEqual(p.maxIntensity, 'low');
+  assert.strictEqual(p.balanceExercises, 3);
+  assert.ok(p.messages.some((m) => m.id === 'elder-low-cap'));
+  assert.deepStrictEqual(idsOf(elder).filter((id) => BALANCE.includes(id)), BALANCE.slice(0, 3));
+  const w = elder.run('getTodayWorkout(getProfile())');
+  assert.ok(/3 exercices d'équilibre/.test(w.safetyNote) && /appui/.test(w.safetyNote));
+  w.exercises.forEach((e) => assert.ok(['low'].includes(elder.run(`getExerciseIntensity(${J(e.id)}).intensity`)), e.id));
+  const senior = app({ birthDate: '1956-01-01' });
+  assert.deepStrictEqual(idsOf(senior).filter((id) => BALANCE.includes(id)), BALANCE.slice(0, 2));
+  assert.deepStrictEqual(idsOf(app({ birthDate: '1990-01-01' })).filter((id) => BALANCE.includes(id)), []);
+  assert.deepStrictEqual(idsOf(app({})).filter((id) => BALANCE.includes(id)), []);
+});
+
+test('équilibre : précaution « équilibre » ou « genoux » filtre ; avis professionnel et jeûne : seulement le « faible » ; jamais dans la récupération', () => {
+  const noBalance = app({ birthDate: '1956-01-01', safety: declared(['balance']) });
+  assert.deepStrictEqual(idsOf(noBalance).filter((id) => BALANCE.includes(id)), []);
+  const knees = idsOf(app({ birthDate: '1956-01-01', safety: declared(['knees']) }));
+  ['assis-debout-lent', 'leve-genou-appui'].forEach((id) => assert.ok(!knees.includes(id), id));
+  assert.ok(knees.includes('transfert-poids'));
+  const rec = app({ birthDate: '1948-01-01' }).run('getRecoveryWorkout(getProfile()).exercises.map((e) => e.id)');
+  assert.deepStrictEqual(rec.filter((id) => BALANCE.includes(id)), []);
+  // une séance de mineur ou en blocage ne reçoit jamais d'équilibre
+  assert.deepStrictEqual(idsOf(app({ birthDate: '2010-05-05' })).filter((id) => BALANCE.includes(id)), []);
+  assert.strictEqual(app({ birthDate: '1948-01-01', safety: declared(['chest_symptoms']) }).run('getTodayWorkout(getProfile()).exercises.length'), 0);
+});
+
+test('équilibre : chaque exercice est au catalogue, classé « faible », dessiné, et rappelle l\'appui', () => {
+  const a = app({});
+  BALANCE.forEach((id) => {
+    const ex = a.run(`EXERCISES[${J(id)}]`);
+    assert.strictEqual(ex.category, 'Équilibre', id);
+    assert.strictEqual(a.run(`getExerciseIntensity(${J(id)}).intensity`), 'low', id);
+    assert.ok(a.run(`Object.prototype.hasOwnProperty.call(DRAWN_EXERCISES, ${J(id)})`), `${id} dessiné`);
+    assert.ok(/chaise|mur/.test(ex.steps.join(' ') + ex.description), `${id} : appui rappelé`);
+  });
 });

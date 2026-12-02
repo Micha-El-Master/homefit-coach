@@ -54,11 +54,11 @@ function ageOnDate(birthDate, iso) {
   return ty - by - ((tm < bm || (tm === bm && td < bd)) ? 1 : 0);
 }
 
-// 'minor' (moins de 18 ans), 'adult' (18 à 64 ans), 'senior' (65 ans et plus) ou 'unknown' (date absente ou invalide : traité comme adulte).
+// 'minor' (moins de 18 ans), 'adult' (18 à 64 ans), 'senior' (65 à 74 ans), 'elder' (75 ans et plus) ou 'unknown' (date absente ou invalide : traité comme adulte).
 function ageGroupOf(birthDate, iso = todayISO()) {
   const age = ageOnDate(birthDate, iso);
   if (age === null || age > 120) return 'unknown';
-  return age < 18 ? 'minor' : age >= 65 ? 'senior' : 'adult';
+  return age < 18 ? 'minor' : age >= 75 ? 'elder' : age >= 65 ? 'senior' : 'adult';
 }
 
 // Informations dérivées, recalculées à chaque lecture et jamais stockées : la politique de sécurité (sans horloge) les lit dans `profile.derived`.

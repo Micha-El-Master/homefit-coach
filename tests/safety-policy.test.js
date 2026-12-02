@@ -556,7 +556,7 @@ test('cycles : la phase 2 exige le niveau « clear » ; recommencer ou passer en
 
 // Classification retenue dans le dossier de validation du 2026-12-01 (écrite ICI, indépendamment du code testé).
 const DOSSIER_CLASSES = {
-  low: ['respiration-profonde', 'chat-vache', 'rotations-hanches', 'rotations-bras', 'etirement-quadriceps', 'etirement-ischios', 'etirement-pectoraux', 'etirement-epaules', 'posture-enfant', 'elevations-laterales', 'pont-fessier', 'mollets'],
+  low: ['appui-une-jambe', 'marche-talon-pointe', 'transfert-poids', 'leve-genou-appui', 'assis-debout-lent', 'respiration-profonde', 'chat-vache', 'rotations-hanches', 'rotations-bras', 'etirement-quadriceps', 'etirement-ischios', 'etirement-pectoraux', 'etirement-epaules', 'posture-enfant', 'elevations-laterales', 'pont-fessier', 'mollets'],
   moderate: ['pompes', 'dips-chaise', 'extension-triceps', 'squat', 'fentes', 'crunch', 'planche', 'superman', 'rowing-serviette', 'curl-biceps', 'tirage-elastique', 'gainage-dorsal'],
   high: ['burpees', 'mountain-climbers', 'star-jump', 'squat-jump', 'jumping-jacks', 'genoux-hauts', 'pike-pushup'],
 };
@@ -567,7 +567,7 @@ test('registre : tous les exercices du catalogue sont classés comme dans le dos
   const registry = a.run('Object.keys(SAFETY_INTENSITY_REGISTRY)');
   assert.deepStrictEqual(registry.filter((id) => !catalogue.includes(id)), [], 'exercices inconnus du catalogue');
   assert.deepStrictEqual(catalogue.filter((id) => !registry.includes(id)), [], 'exercices non déclarés');
-  assert.strictEqual(registry.length, 31);
+  assert.strictEqual(registry.length, 36);
   Object.entries(DOSSIER_CLASSES).forEach(([level, ids]) => ids.forEach((id) => assert.strictEqual(a.run(`getExerciseIntensity(${J(id)}).intensity`), level, `${id} : ${level}`)));
   assert.deepStrictEqual(Object.values(DOSSIER_CLASSES).flat().sort(), registry.slice().sort(), 'le dossier couvre exactement le registre : aucun « unknown »');
   // Cohérence des seuils (ACSM / Compendium) : faible < 3,0 METs ; modérée 3,0 à 5,9 ; élevée ≥ 6,0 — sur la borne basse de la plage indiquée.
@@ -618,7 +618,7 @@ test('registre : « unknown » vaut « high » ; un plafond absent ou inconnu n\
 test('paramètres : tous validés par le propriétaire (qui, quand, rôle, référentiels), supervision professionnelle en attente, identifiables dans le code et dans les résultats', () => {
   const a = createApp({ now: NOW });
   const params = a.run('SAFETY_POLICY_PARAMETERS');
-  assert.strictEqual(Object.keys(params).length, 16);
+  assert.strictEqual(Object.keys(params).length, 18);
   Object.entries(params).forEach(([id, p]) => {
     assert.strictEqual(p.status, 'validated', id);
     assert.strictEqual(p.validatorRole, 'owner', id);
@@ -636,7 +636,7 @@ test('paramètres : tous validés par le propriétaire (qui, quand, rôle, réf�
   assert.deepStrictEqual(a.run('listPendingProfessionalReview()').sort(), Object.keys(params).sort());
   // décisions du dossier : modifiées A1, A2, A10, A11, A12 (Kegel) ; les autres confirmées
   const modified = Object.entries(params).filter(([, p]) => p.decision === 'modified').map(([id]) => id).sort();
-  assert.deepStrictEqual(modified, ['acknowledgement-content', 'activity-classification', 'caution-tier', 'messages-wording', 'minor-warmup-stretch-only', 'senior-moderate-cap', 'urgent-signal-handling']);
+  assert.deepStrictEqual(modified, ['acknowledgement-content', 'activity-classification', 'age-balance-block', 'caution-tier', 'elder-low-cap', 'messages-wording', 'minor-warmup-stretch-only', 'senior-moderate-cap', 'urgent-signal-handling']);
   // chaque paramètre cité par un résultat existe
   const seen = new Set();
   const collect = (r) => { assert.deepStrictEqual(r.pendingValidation, []); r.pendingReview.forEach((id) => seen.add(id)); };

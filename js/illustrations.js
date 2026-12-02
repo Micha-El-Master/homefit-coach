@@ -138,6 +138,8 @@ function drawSvg(head, paths, props = DRAW_FLOOR) {
 // Cercle pointillé autour du bassin (flèche à droite) : le bassin dessine un grand cercle.
 const DRAW_HIP_ARROW = (cx) => `<ellipse class="dr-prop dr-dash" cx="${cx}" cy="100" rx="46" ry="14"/><path class="dr-prop" d="M${cx + 38} 92 L${cx + 46} 100 L${cx + 36} 106"/>`;
 
+// Chaise stable (dossier à gauche) : appui des exercices d'équilibre.
+const DRAW_CHAIR = '<path class="dr-prop" d="M40 70 V168 M40 128 H86 M86 128 V168"/>';
 const DRAWN_EXERCISES = {
   'genoux-hauts': {
     label: 'Montées de genoux : à gauche, un genou monté à hauteur de hanche, bras opposé vers l’avant ; à droite, le pied revient au sol et les bras s’inversent.',
@@ -151,6 +153,41 @@ const DRAWN_EXERCISES = {
     frames: [
       drawSvg([120, 28], ['M120 42 L120 96', 'M120 96 L112 166', 'M120 96 L128 166', 'M120 56 L102 98', 'M120 56 L138 98']),
       drawSvg([120, 20], ['M120 34 L120 88', 'M120 88 L84 156', 'M120 88 L156 156', 'M120 48 L82 12', 'M120 48 L158 12']),
+    ],
+  },
+  'appui-une-jambe': {
+    label: 'Appui sur une jambe : debout à côté d’une chaise stable, une main sur le dossier ; à gauche, les deux pieds au sol ; à droite, un pied est levé de quelques centimètres et tout le poids repose sur l’autre jambe.',
+    frames: [
+      drawSvg([110, 28], ['M110 42 L110 96', 'M110 96 L98 166', 'M110 96 L122 166', 'M110 56 L76 66 L42 72', 'M110 56 L130 84'], DRAW_FLOOR + DRAW_CHAIR),
+      drawSvg([110, 28], ['M110 42 L110 96', 'M110 96 L106 166', 'M110 96 L114 130 L120 152', 'M110 56 L76 66 L42 72', 'M110 56 L130 84'], DRAW_FLOOR + DRAW_CHAIR),
+    ],
+  },
+  'marche-talon-pointe': {
+    label: 'Marche talon-pointe : de profil, près d’un mur, une main appuyée dessus ; on marche lentement en posant le talon du pied avant juste contre la pointe du pied arrière, puis le pied arrière passe devant.',
+    frames: [
+      drawSvg([124, 26], ['M124 40 L124 96', 'M124 96 L110 160 L130 166', 'M124 96 L140 160 L168 166', 'M124 54 L84 62 L46 62', 'M124 54 L146 84'], DRAW_FLOOR + DRAW_WALL),
+      drawSvg([140, 26], ['M140 40 L140 96', 'M140 96 L126 160 L166 166', 'M140 96 L156 160 L184 166', 'M140 54 L96 62 L46 62', 'M140 54 L162 84'], DRAW_FLOOR + DRAW_WALL),
+    ],
+  },
+  'transfert-poids': {
+    label: 'Transfert de poids : debout, pieds écartés, une main sur le dossier d’une chaise stable ; le poids du corps passe doucement sur la jambe gauche, puis sur la jambe droite, sans lever les pieds.',
+    frames: [
+      drawSvg([114, 28], ['M114 42 L108 96', 'M108 96 L96 166', 'M108 96 L144 166', 'M112 56 L78 66 L42 72', 'M112 56 L130 86'], DRAW_FLOOR + DRAW_CHAIR),
+      drawSvg([126, 28], ['M126 42 L132 96', 'M132 96 L96 166', 'M132 96 L146 166', 'M128 56 L82 66 L42 72', 'M128 56 L146 86'], DRAW_FLOOR + DRAW_CHAIR),
+    ],
+  },
+  'leve-genou-appui': {
+    label: 'Lever de genou en appui : debout, une main sur le dossier d’une chaise stable ; à gauche, les deux pieds au sol ; à droite, un genou est levé lentement jusqu’à hauteur de hanche, le buste reste droit.',
+    frames: [
+      drawSvg([110, 28], ['M110 42 L110 96', 'M110 96 L100 166', 'M110 96 L120 166', 'M110 56 L76 66 L42 72', 'M110 56 L130 84'], DRAW_FLOOR + DRAW_CHAIR),
+      drawSvg([110, 28], ['M110 42 L110 96', 'M110 96 L106 166', 'M110 96 L148 108 L146 146', 'M110 56 L76 66 L42 72', 'M110 56 L130 84'], DRAW_FLOOR + DRAW_CHAIR),
+    ],
+  },
+  'assis-debout-lent': {
+    label: 'Assis-debout lent : à gauche, assis au bord d’une chaise stable, pieds à plat, buste légèrement penché en avant ; à droite, debout, bras en avant pour l’équilibre, avant de se rasseoir lentement.',
+    frames: [
+      drawSvg([108, 40], ['M108 54 L108 106', 'M108 106 L148 108 L150 164', 'M108 66 L138 84'], DRAW_FLOOR + '<path class="dr-prop" d="M96 112 H164 M164 70 V168 M96 112 V168"/>'),
+      drawSvg([126, 26], ['M126 40 L126 96', 'M126 96 L122 166', 'M126 96 L136 166', 'M126 52 L158 62'], DRAW_FLOOR + '<path class="dr-prop" d="M96 112 H164 M164 70 V168 M96 112 V168"/>'),
     ],
   },
   'rotations-hanches': {

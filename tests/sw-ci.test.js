@@ -112,10 +112,10 @@ const OWNER_LINES = {
   basis: /  validationBasis: '[^']*',\n/,
 };
 
-test('porte de sécurité : l\'état actuel — 49 éléments validés par le propriétaire d\'après les référentiels, 0 par un professionnel — n\'est pas bloqué', () => {
+test('porte de sécurité : l\'état actuel — 56 éléments validés par le propriétaire d\'après les référentiels, 0 par un professionnel — n\'est pas bloqué', () => {
   assert.deepStrictEqual(gate.collectPending(ROOT), []);
   const report = gate.collectReport(ROOT);
-  assert.deepStrictEqual([report.total, report.validated, report.byRole.owner, report.byRole.professional], [49, 49, 49, 0]);
+  assert.deepStrictEqual([report.total, report.validated, report.byRole.owner, report.byRole.professional], [56, 56, 56, 0]);
   const prod = cli('release-gate.js', ['--production'], ROOT);
   assert.strictEqual(prod.status, 0, prod.stderr);
   const envProd = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'release-gate.js')], { env: { ...process.env, HOMEFIT_PRODUCTION: '1' }, encoding: 'utf8' });
@@ -127,8 +127,8 @@ test('porte de sécurité : le rapport dit TOUJOURS qui a validé et que la supe
   assert.strictEqual(dev.status, 0);
   const prod = cli('release-gate.js', ['--production'], ROOT);
   [dev, prod].forEach((run) => {
-    assert.match(run.stdout, /Validés : 49\/49 \(par le propriétaire : 49 ; par un professionnel : 0\)/);
-    assert.match(run.stdout, /Supervision professionnelle \(non bloquante\) : santé 0 faite\(s\) \/ 49 en attente, sport 0 faite\(s\) \/ 39 en attente/);
+    assert.match(run.stdout, /Validés : 56\/56 \(par le propriétaire : 56 ; par un professionnel : 0\)/);
+    assert.match(run.stdout, /Supervision professionnelle \(non bloquante\) : santé 0 faite\(s\) \/ 56 en attente, sport 0 faite\(s\) \/ 46 en attente/);
     assert.match(run.stdout, /décision de produit appuyée sur des référentiels, pas l'avis d'un professionnel/);
   });
 });
@@ -136,17 +136,17 @@ test('porte de sécurité : le rapport dit TOUJOURS qui a validé et que la supe
 test('porte de sécurité : il manque UN champ de validation (état, qui, quand, rôle, référentiels) → tout reste en attente et la production est bloquée', () => {
   Object.entries(OWNER_LINES).forEach(([champ, line]) => {
     const root = withOwnerValidation((t) => t.replace(line, ''));
-    assert.strictEqual(gate.collectPending(root).length, 49, `sans « ${champ} » : tout reste en attente`);
+    assert.strictEqual(gate.collectPending(root).length, 56, `sans « ${champ} » : tout reste en attente`);
     const run = cli('release-gate.js', ['--production'], root);
     assert.strictEqual(run.status, 1, champ);
     assert.match(run.stderr, /PRODUCTION BLOQUÉE/);
   });
   // état « provisional »
   const provisional = withOwnerValidation((t) => t.replace("  status: 'validated',\n  validatedBy", "  status: 'provisional',\n  validatedBy"));
-  assert.strictEqual(gate.collectPending(provisional).length, 49);
+  assert.strictEqual(gate.collectPending(provisional).length, 56);
   // valeurs vides ou invalides
   [[/  validatedBy: '[^']*',/, "  validatedBy: '   ',"], [/  validatedOn: '[^']*',/, "  validatedOn: '1er décembre',"], [/  validatorRole: '[^']*',/, "  validatorRole: 'ministre',"], [/  validationBasis: '[^']*',/, "  validationBasis: '',"]]
-    .forEach(([from, to]) => assert.strictEqual(gate.collectPending(withOwnerValidation((t) => t.replace(from, to))).length, 49, to));
+    .forEach(([from, to]) => assert.strictEqual(gate.collectPending(withOwnerValidation((t) => t.replace(from, to))).length, 56, to));
 });
 
 test('porte de sécurité : un seul élément non validé suffit à bloquer (paramètre, classification ou activité)', () => {
@@ -170,12 +170,12 @@ test('porte de sécurité : la supervision professionnelle est visible mais ne b
   // Supervision faite (nom + date) : comptée comme faite, la porte reste ouverte.
   const done = withOwnerValidation((t) => t.replace("const SAFETY_REVIEW_PENDING = { status: 'pending', by: null, on: null };", "const SAFETY_REVIEW_PENDING = { status: 'validated', by: 'Professionnel de test, kinésithérapeute', on: '2026-02-02' };"));
   const reportDone = gate.collectReport(done);
-  assert.deepStrictEqual(reportDone.supervision, { health: { pending: 0, done: 49 }, sport: { pending: 0, done: 39 } });
+  assert.deepStrictEqual(reportDone.supervision, { health: { pending: 0, done: 56 }, sport: { pending: 0, done: 46 } });
   assert.strictEqual(cli('release-gate.js', ['--production'], done).status, 0);
   // « validated » sans nom ou sans date : n'est pas une supervision faite (mais la production reste ouverte : non bloquant)
   [["by: null, on: null", "by: null, on: '2026-02-02'"], ["by: null, on: null", "by: 'Nom', on: null"], ["by: null, on: null", "by: '  ', on: '2026-02-02'"]].forEach(([from, to]) => {
     const root = withOwnerValidation((t) => t.replace("const SAFETY_REVIEW_PENDING = { status: 'pending', " + from + " };", "const SAFETY_REVIEW_PENDING = { status: 'validated', " + to + " };"));
-    assert.deepStrictEqual(gate.collectReport(root).supervision, { health: { pending: 49, done: 0 }, sport: { pending: 39, done: 0 } }, to);
+    assert.deepStrictEqual(gate.collectReport(root).supervision, { health: { pending: 56, done: 0 }, sport: { pending: 46, done: 0 } }, to);
     assert.strictEqual(cli('release-gate.js', ['--production'], root).status, 0, 'supervision non bloquante');
   });
 });
@@ -185,7 +185,7 @@ test('porte de sécurité : une validation du propriétaire n\'est jamais compt�
   assert.strictEqual(report.byRole.professional, 0);
   // Un élément « professional » n'existe que si le rôle est déclaré tel quel dans le code (copie de test).
   const pro = withOwnerValidation((t) => t.replace(OWNER_LINES.role, "  validatorRole: 'professional',\n"));
-  assert.deepStrictEqual(gate.collectReport(pro).byRole, { owner: 0, professional: 49 });
+  assert.deepStrictEqual(gate.collectReport(pro).byRole, { owner: 0, professional: 56 });
 });
 
 test('porte de sécurité : le dépôt ne contient aucune supervision professionnelle simulée et chaque validation est celle du propriétaire, avec ses référentiels', () => {
@@ -231,7 +231,7 @@ test('porte de production : exécutée comme la CI (npm run …), elle RÉUSSIT 
   const run = (cwd, script) => spawnSync(npm, ['run', '--silent', script], { cwd, encoding: 'utf8', env: { ...process.env, HOMEFIT_ROOT: '' } });
   const real = run(ROOT, 'release:gate:production');
   assert.strictEqual(real.status, 0, real.stderr);
-  assert.match(real.stdout, /par le propriétaire : 49 ; par un professionnel : 0/);
+  assert.match(real.stdout, /par le propriétaire : 56 ; par un professionnel : 0/);
   assert.strictEqual(run(ROOT, 'sw:check').status, 0);
   assert.strictEqual(run(ROOT, 'release:gate').status, 0, 'mode développement : ne bloque pas');
   const root = withOwnerValidation((t) => t.replace(OWNER_LINES.on, ''));
@@ -244,17 +244,17 @@ test('porte de production : exécutée comme la CI (npm run …), elle RÉUSSIT 
 
 // ───────────── Documentation du processus de validation médicale ─────────────
 
-test('documentation : la porte et le processus nomment les 16 paramètres, les 31 classifications et les 2 activités, les champs de validation et de supervision', () => {
+test('documentation : la porte et le processus nomment les 18 paramètres, les 36 classifications et les 2 activités, les champs de validation et de supervision', () => {
   const doc = fs.readFileSync(path.join(ROOT, 'docs', 'safety-policy-provisional.md'), 'utf8');
   const registries = gate.loadRegistries(ROOT);
   const missing = [];
   Object.entries(registries).forEach(([category, entries]) => Object.keys(entries).forEach((id) => { if (!doc.includes(`\`${id}\``)) missing.push(`${category}:${id}`); }));
   assert.deepStrictEqual(missing, [], 'chaque élément figure dans la documentation');
   ['validatedBy', 'validatedOn', 'validatorRole', 'validationBasis', 'professionalReview', "status: 'validated'", 'npm run release:gate:production', 'production-gate',
-    '16 paramètres', '31 classifications', '2 classifications', '49 éléments'].forEach((term) => assert.ok(doc.includes(term), term));
+    '18 paramètres', '36 classifications', '2 classifications', '56 éléments'].forEach((term) => assert.ok(doc.includes(term), term));
   assert.match(doc, /Aucune supervision professionnelle ne doit être inscrite sans pièce écrite/);
   assert.match(doc, /\(code 1\)/);
-  assert.match(doc, /par le propriétaire : 49 ; par un professionnel : 0/);
+  assert.match(doc, /par le propriétaire : 56 ; par un professionnel : 0/);
   assert.match(doc, /supervision ne bloque pas la production/);
   const swDoc = fs.readFileSync(path.join(ROOT, 'docs', 'service-worker-generations.md'), 'utf8');
   ['production-gate', 'Require status checks', 'Do not allow bypassing', 'pages-build-deployment'].forEach((term) => assert.ok(swDoc.includes(term), term));
