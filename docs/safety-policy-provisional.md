@@ -3,7 +3,7 @@
 **Fondement.** Les règles de sécurité de HomeFit s'appuient sur les recommandations d'institutions internationales de médecine du
 sport et de santé publique : le **Collège américain de médecine du sport (ACSM)**, l'**Organisation mondiale de la santé (OMS, 2020)**,
 le questionnaire de dépistage **PAR-Q+ / ePARmed-X+ (2025)** et le **Compendium of Physical Activities (2024)** pour l'intensité des
-exercices. Elles ont été arrêtées par le propriétaire de l'application (décision de produit du **2026-12-01**), 45 éléments sur 45, d'après le
+exercices. Elles ont été arrêtées par le propriétaire de l'application (décision de produit du **2026-12-01**), 49 éléments sur 49, d'après le
 dossier de validation correspondant.
 
 **Ce que cela signifie, et ne signifie pas.** Les règles *s'appuient sur* ces références ; les institutions citées n'ont ni validé, ni
@@ -75,13 +75,13 @@ suspendu n'est ni une réussite ni un échec.
 
 ### Sujets non traités par cette politique
 
-1. Supervision par un professionnel de santé et par un professionnel du sport des 45 éléments (champs `professionalReview`, en attente).
+1. Supervision par un professionnel de santé et par un professionnel du sport des 49 éléments (champs `professionalReview`, en attente).
 2. Compatibilité du jeûne communautaire avec les situations déclarées, limite d'âge et règles pour les personnes de 65 ans et plus (dispositions complémentaires du dossier de validation, non implémentées).
 3. Un agenda (.ics) déjà téléchargé avant une suspension ne peut pas être révoqué.
 4. Les jours de suspension où l'application n'a jamais été ouverte ne sont pas mémorisés.
 5. La mémoire de suspension est limitée à 800 jours (les plus anciens sont écartés).
 
-## 2. Les 12 règles de la politique
+## 2. Les 16 règles de la politique
 
 Chaque règle porte sa décision du dossier du 2026-12-01 (`confirmed` = confirmée, `modified` = modifiée), son fondement (`validationBasis`)
 et la supervision professionnelle attendue (colonne « Supervision attendue »).
@@ -100,6 +100,10 @@ et la supervision professionnelle attendue (colonne « Supervision attendue »).
 | `urgent-signal-handling` | modifiée | Signal urgent : arrêt immédiat, effacement, aucune reprise ; vertige et essoufflement important rangés parmi les signaux urgents | santé | M7 |
 | `messages-wording` | modifiée | Formulation des messages ; ordre d'arrêt immédiat en tête du message sur les symptômes thoraciques | santé | M7/M8 |
 | `activity-classification` | modifiée | Hydratation non physique (jamais restreinte) ; Kegel physique, d'intensité « faible » | sport + santé | M2/M5 |
+| `minor-warmup-stretch-only` | modifiée | Moins de 18 ans (selon la naissance saisie) : seuls échauffement et étirements ; ni séance, ni défi, ni jeûne, ni statistiques. Naissance non renseignée : traitée comme adulte | sport + santé | lot 2 (âge) |
+| `senior-moderate-cap` | modifiée | 65 ans et plus : intensité « modérée » au plus ; orientation progressive vers l'équilibre prévue, pas encore de contenu | sport + santé | lot 2 (âge) |
+| `fasting-effort-limits` | confirmée | Jeûne > 24 h : intensité « faible » ; jeûne de 4 à 14 jours : « faible » aussi les 2 premiers jours de reprise ; avis professionnel : aucun effort pendant le jeûne | santé | dossier : jeûne |
+| `fasting-medical-follow-up` | confirmée | Jeûne > 3 jours : message recommandant un suivi médical | santé | dossier : jeûne |
 
 ## 3. Classification d'intensité (registre `js/safety-intensity.js`)
 
@@ -142,16 +146,16 @@ ne valide rien elle-même et ne simule aucune validation.
 
 | Registre (code) | Éléments | Validés par |
 |---|---|---|
-| `SAFETY_POLICY_PARAMETERS` (`js/safety-policy.js`) | **12 paramètres** (§2) | le propriétaire : 12 |
+| `SAFETY_POLICY_PARAMETERS` (`js/safety-policy.js`) | **16 paramètres** (§2) | le propriétaire : 16 |
 | `SAFETY_INTENSITY_REGISTRY` (`js/safety-intensity.js`) | **31 classifications** d'intensité (§3) | le propriétaire : 31 |
 | `SAFETY_ACTIVITIES` (`js/safety-policy.js`) | **2 classifications** d'activités annexes (`hydration`, `kegel`) | le propriétaire : 2 |
 
-**45 éléments** au total. À chaque exécution, le rapport dit **qui** a validé (propriétaire ou professionnel) et combien de supervisions
+**49 éléments** au total. À chaque exécution, le rapport dit **qui** a validé (propriétaire ou professionnel) et combien de supervisions
 professionnelles (santé, sport) restent en attente, par exemple :
 
 ```
-Validés : 45/45 (par le propriétaire : 45 ; par un professionnel : 0).
-Supervision professionnelle (non bloquante) : santé 0 faite(s) / 45 en attente, sport 0 faite(s) / 37 en attente.
+Validés : 49/49 (par le propriétaire : 49 ; par un professionnel : 0).
+Supervision professionnelle (non bloquante) : santé 0 faite(s) / 49 en attente, sport 0 faite(s) / 39 en attente.
 ```
 
 La supervision ne bloque pas la production : l'application fonctionne normalement pendant que les professionnels relisent. Ce qui bloque, c'est

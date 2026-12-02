@@ -17,6 +17,13 @@
   <div class="card">
     <h2>Mon programme</h2>
     <p style="font-size:14px; margin:0 0 10px;" id="profile-name"></p>
+    <div class="settings-row" id="birth-row">
+      <div>
+        <label class="row-label" for="birthdate-input">Date de naissance</label>
+        <div class="row-desc" id="birth-desc">Reste sur ton appareil ; adapte les exercices à ton âge</div>
+      </div>
+      <input class="form-input" type="date" id="birthdate-input" min="1900-01-01" style="width:150px;" />
+    </div>
     <div class="settings-row">
       <div>
         <label class="row-label" for="goal-select">Objectif</label>
@@ -342,6 +349,21 @@
 
   const profile0 = getProfile();
   document.getElementById('profile-name').textContent = profile0.name;
+  const birthInput = document.getElementById('birthdate-input');
+  const birthDesc = document.getElementById('birth-desc');
+  birthInput.max = todayISO();
+  birthInput.value = profile0.birthDate || '';
+  if (!profile0.birthDate) birthDesc.textContent = 'À renseigner : sans elle, HomeFit te considère comme adulte.';
+  birthInput.addEventListener('change', () => {
+    if (ageGroupOf(birthInput.value) === 'unknown') {
+      birthDesc.textContent = 'Date invalide : choisis une date passée.';
+      return;
+    }
+    const { derived, ...stored } = getProfile();
+    if (!saveProfile({ ...stored, birthDate: birthInput.value })) { birthDesc.textContent = 'Enregistrement impossible.'; return; }
+    birthDesc.textContent = 'Enregistrée.';
+    if (ageGroupOf(birthInput.value) === 'minor') location.href = 'mineurs.html';
+  });
   const safetyContainer = document.getElementById('safety-settings');
   const noneSafetyBox = safetyContainer.querySelector('[data-safety-none]');
   const preferSafetyBox = safetyContainer.querySelector('[data-safety-prefer]');

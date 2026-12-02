@@ -132,6 +132,26 @@ const SAFETY_POLICY_PARAMETERS = {
     decision: 'modified', ...SAFETY_OWNER_VALIDATION,
     needs: 'médical', question: 'M7/M8', professionalReview: SAFETY_REVIEW_HEALTH,
   },
+  'minor-warmup-stretch-only': {
+    rule: 'Moins de 18 ans (selon la naissance saisie) : seuls l’échauffement et les étirements sont proposés ; aucune séance, aucun défi, aucun jeûne, aucun envoi de statistiques, le temps que des recherches soient menées. Naissance non renseignée : traitée comme adulte (invitation à la renseigner).',
+    decision: 'modified', ...SAFETY_OWNER_VALIDATION,
+    needs: 'sport + médical', question: 'lot 2 (âge)', professionalReview: SAFETY_REVIEW_BOTH,
+  },
+  'senior-moderate-cap': {
+    rule: 'À partir de 65 ans : aucune intensité supérieure à « moderate » (moins de 6 METs). Une orientation progressive vers des exercices d’équilibre avec l’âge est prévue, mais aucun exercice d’équilibre n’est encore proposé.',
+    decision: 'modified', ...SAFETY_OWNER_VALIDATION,
+    needs: 'sport + médical', question: 'lot 2 (âge)', professionalReview: SAFETY_REVIEW_BOTH,
+  },
+  'fasting-effort-limits': {
+    rule: 'Jeûne de plus de 24 h (2 jours ou plus) : intensité « low » pendant le jeûne ; pour un jeûne de 4 à 14 jours : « low » aussi les 2 premiers jours de reprise (avant la remontée de 60 % à 90 %) ; avis professionnel ou symptômes thoraciques : aucun effort pendant le jeûne (récupération douce seulement, ou rien en cas de symptômes thoraciques).',
+    decision: 'confirmed', ...SAFETY_OWNER_VALIDATION,
+    needs: 'médical', question: 'dossier : jeûne', professionalReview: SAFETY_REVIEW_HEALTH,
+  },
+  'fasting-medical-follow-up': {
+    rule: 'Jeûne de plus de 3 jours : message recommandant un suivi médical.',
+    decision: 'confirmed', ...SAFETY_OWNER_VALIDATION,
+    needs: 'médical', question: 'dossier : jeûne', professionalReview: SAFETY_REVIEW_HEALTH,
+  },
   'activity-classification': {
     rule: 'Activités annexes : l’hydratation n’est pas une activité physique (jamais restreinte) ; le Kegel en est une, d’intensité « low » (même interdiction qu’une séance, confirmation requise).',
     decision: 'modified', ...SAFETY_OWNER_VALIDATION,
@@ -169,6 +189,26 @@ const SAFETY_POLICY_MESSAGES = {
   'chest-blocked': {
     severity: 'warning',
     text: 'Arrête immédiatement toute activité physique et repose-toi. Tu as indiqué des symptômes thoraciques ou une difficulté respiratoire inhabituelle. Par prudence, HomeFit ne propose aucun entraînement pour le moment. Demande une évaluation à un professionnel de santé avant de reprendre une activité physique. Si les symptômes sont graves ou persistent, contacte les services d’urgence locaux.',
+  },
+  'minor-warmup-stretch-only': {
+    severity: 'caution',
+    text: 'À l’heure actuelle, seuls les exercices d’échauffement et d’étirement sont proposés pour ton âge, le temps que nous menions les recherches nécessaires pour te proposer d’autres exercices adaptés.',
+  },
+  'senior-moderate-cap': {
+    severity: 'caution',
+    text: 'À partir de 65 ans, HomeFit ne propose que des exercices peu intenses ou d’intensité modérée.',
+  },
+  'fast-low-intensity': {
+    severity: 'caution',
+    text: 'Pendant et juste après un jeûne prolongé, HomeFit ne propose que des exercices peu intenses. Arrête-toi et bois si tu as un vertige, des palpitations ou des nausées.',
+  },
+  'fast-no-effort': {
+    severity: 'warning',
+    text: 'Pendant un jeûne, aucun effort n’est proposé avec les précautions que tu as indiquées : seule la récupération douce reste possible.',
+  },
+  'fast-medical-follow-up': {
+    severity: 'caution',
+    text: 'Un jeûne de plus de 3 jours mérite un suivi médical : parles-en à un professionnel de santé avant et pendant le jeûne.',
   },
   'chest-evaluated-unvalidated': {
     severity: 'warning',
@@ -280,6 +320,46 @@ function evaluateSafetyPolicy(profile, context) {
     addMessage('professional-advice-restricted');
     addPending('professional-advice-limits');
     addPending('intensity-classification');
+  }
+
+  // G — âge et jeûne : informations dérivées par la couche de stockage (`profile.derived`), jamais lues depuis une horloge ici.
+  const derived = profile !== null && typeof profile === 'object' && profile.derived !== null && typeof profile.derived === 'object' ? profile.derived : {};
+  const ageGroup = ['minor', 'adult', 'senior'].includes(derived.ageGroup) ? derived.ageGroup : 'unknown';
+  const minorMode = ageGroup === 'minor';
+  if (minorMode) {
+    reasons.push('minor-warmup-stretch-only');
+    raise('restricted');
+    canStartTraining = false;
+    maxIntensity = safetyCapIntensity(maxIntensity, 'low');
+    addMessage('minor-warmup-stretch-only');
+    addPending('minor-warmup-stretch-only');
+  } else if (ageGroup === 'senior') {
+    reasons.push('senior-moderate-cap');
+    maxIntensity = safetyCapIntensity(maxIntensity, 'moderate');
+    addMessage('senior-moderate-cap');
+    addPending('senior-moderate-cap');
+  }
+  const fast = derived.fast !== null && typeof derived.fast === 'object' ? derived.fast : null;
+  const fastDays = fast && Number.isInteger(fast.days) ? fast.days : 0;
+  const fastPhase = fast && ['prep', 'fast', 'refeed'].includes(fast.phase) ? fast.phase : null;
+  if (fastPhase && fastDays > 3) {
+    reasons.push('fast-medical-follow-up');
+    addMessage('fast-medical-follow-up');
+    addPending('fasting-medical-follow-up');
+  }
+  const fastLow = (fastPhase === 'fast' && fastDays >= 2)
+    || (fastPhase === 'refeed' && fastDays >= 4 && fastDays <= 14 && Number.isInteger(fast.day) && fast.day <= 2);
+  if (fastLow) {
+    reasons.push('fast-low-intensity');
+    maxIntensity = safetyCapIntensity(maxIntensity, 'low');
+    addMessage('fast-low-intensity');
+    addPending('fasting-effort-limits');
+  }
+  if (fastPhase === 'fast' && state.professionalAdvice && !state.chestSymptoms) {
+    reasons.push('fast-no-effort');
+    canStartTraining = false;
+    addMessage('fast-no-effort');
+    addPending('fasting-effort-limits');
   }
 
   // E — symptômes thoraciques : « blocked » quel que soit le contexte (« evaluated » n'est pas une autorisation).
@@ -407,6 +487,10 @@ function evaluateSafetyPolicy(profile, context) {
     allowAdjustUp,
     allowChallenges,
     volumeCap,
+    ageGroup,
+    minorMode,
+    allowFasting: !minorMode,
+    restrictedToRecovery: !canStartTraining && canOfferRecovery,
     reasons: reasons.concat(denied.map((code) => `denied:${code}`)),
     messages,
     pendingValidation,

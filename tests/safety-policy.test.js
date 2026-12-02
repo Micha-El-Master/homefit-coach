@@ -618,7 +618,7 @@ test('registre : « unknown » vaut « high » ; un plafond absent ou inconnu n\
 test('paramètres : tous validés par le propriétaire (qui, quand, rôle, référentiels), supervision professionnelle en attente, identifiables dans le code et dans les résultats', () => {
   const a = createApp({ now: NOW });
   const params = a.run('SAFETY_POLICY_PARAMETERS');
-  assert.strictEqual(Object.keys(params).length, 12);
+  assert.strictEqual(Object.keys(params).length, 16);
   Object.entries(params).forEach(([id, p]) => {
     assert.strictEqual(p.status, 'validated', id);
     assert.strictEqual(p.validatorRole, 'owner', id);
@@ -636,7 +636,7 @@ test('paramètres : tous validés par le propriétaire (qui, quand, rôle, réf�
   assert.deepStrictEqual(a.run('listPendingProfessionalReview()').sort(), Object.keys(params).sort());
   // décisions du dossier : modifiées A1, A2, A10, A11, A12 (Kegel) ; les autres confirmées
   const modified = Object.entries(params).filter(([, p]) => p.decision === 'modified').map(([id]) => id).sort();
-  assert.deepStrictEqual(modified, ['acknowledgement-content', 'activity-classification', 'caution-tier', 'messages-wording', 'urgent-signal-handling']);
+  assert.deepStrictEqual(modified, ['acknowledgement-content', 'activity-classification', 'caution-tier', 'messages-wording', 'minor-warmup-stretch-only', 'senior-moderate-cap', 'urgent-signal-handling']);
   // chaque paramètre cité par un résultat existe
   const seen = new Set();
   const collect = (r) => { assert.deepStrictEqual(r.pendingValidation, []); r.pendingReview.forEach((id) => seen.add(id)); };

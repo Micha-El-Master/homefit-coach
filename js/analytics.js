@@ -110,10 +110,20 @@ function analyticsRemoveRaw(key) {
   try { localStorage.removeItem(key); } catch (e) { /* rien à faire */ }
 }
 
+// La date de naissance du profil prévaut sur la déclaration d'âge : moins de 18 ans = jamais d'Analytics (ni consentement conservé).
+function analyticsBirthIsMinor() {
+  try {
+    return typeof getProfile === 'function' && (getProfile() || {}).derived.ageGroup === 'minor';
+  } catch (e) {
+    return false;
+  }
+}
+
 // État sain ou état par défaut (refusé, âge inconnu). Toute valeur inattendue retombe sur "refusé".
 function analyticsGetState() {
   const raw = analyticsReadRaw(ANALYTICS_STATE_KEY, null);
   const state = { age: null, consent: false, installId: null, grantedOn: null, firstOpenSent: false, lastDaily: null, lastPerf: null, lastCheckin: null, counters: { day: null, error: 0, storage_fail: 0 } };
+  if (analyticsBirthIsMinor()) { state.age = 'minor'; return state; }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return state;
   if (raw.age === 'adult' || raw.age === 'minor' || raw.age === 'unknown') state.age = raw.age;
   if (raw.consent === true && state.age === 'adult' && typeof raw.installId === 'string' && /^[0-9a-f]{32}$/.test(raw.installId)) {

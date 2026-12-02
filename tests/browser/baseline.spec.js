@@ -43,6 +43,7 @@ test('formulaire d’inscription conserve son parcours principal', async ({ page
   await page.goto('/index.html');
 
   await page.getByLabel('Ton prénom').fill('Alex');
+  await page.getByLabel('Ta date de naissance').fill('1990-06-15');
   await page.getByRole('radio', { name: 'Améliorer ma forme' }).click();
   await page.getByRole('radio', { name: 'Débutant' }).click();
   await page.getByRole('button', { name: 'Commencer mon programme' }).click();
