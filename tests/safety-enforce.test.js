@@ -299,7 +299,7 @@ test('D4 adaptations du coach : exemples de l\'audit (genoux, séance Jambes + A
   assert.deepStrictEqual(incompatible(app, ids), []);
 });
 
-test('D4 adaptations du coach : sans restriction, comportement identique à l\'ancien code de workout.html', () => {
+test('D4 adaptations du coach : sans restriction, comportement identique à l\'ancien code de workout.html (prudence : plafond « modérée »)', () => {
   // Référence : les transformations exactement telles qu'elles étaient écrites en ligne dans workout.html.
   const legacy = `(function (exercises, adaptation, restSeconds) {
     let today = { exercises }; let REST_SECONDS = restSeconds;
@@ -313,7 +313,10 @@ test('D4 adaptations du coach : sans restriction, comportement identique à l\'a
       if (adaptation.categories.includes(data.category) && data.alternatives && data.alternatives.length) return { ...ex, id: data.alternatives[0] }; return ex; });
     return { exercises: today.exercises, restSeconds: REST_SECONDS };
   })`;
-  [undefined, { responded: true, preferNot: true, limitations: [] }, { responded: true, limitations: [] }].forEach((safety) => {
+  // Profil « aucune situation » (none) : comportement historique STRICTEMENT identique.
+  // Profils « prudence » (non renseigné, refus) : même comportement, sauf que le plafond d'intensité « modérée » (règle A1) écarte les exercices
+  // élevés : les exercices autorisés restent identiques, les autres sont remplacés par une alternative déjà documentée ou retirés.
+  [[undefined, 'none'], [{ responded: true, preferNot: true, limitations: [] }, 'caution'], [{ responded: true, limitations: [] }, 'none']].forEach(([safety, kind]) => {
     const app = createApp({ now: NOW });
     app.profile(safety ? { startDate: '2026-10-10', safety } : { startDate: '2026-10-10' });
     app.settings({ equipment: ['chaise', 'charges', 'elastique'] });
@@ -322,7 +325,15 @@ test('D4 adaptations du coach : sans restriction, comportement identique à l\'a
         const call = (fn) => app.run(`(function () { const w = getTodayWorkout(getProfile(), ${JSON.stringify(title)}); return (${fn})(w.exercises, ${JSON.stringify(adaptation)}, 45); })()`);
         const before = call(legacy);
         const after = app.run(`(function () { const w = getTodayWorkout(getProfile(), ${JSON.stringify(title)}); const a = applyCoachAdaptation(w.exercises, ${JSON.stringify(adaptation)}, getProfile(), 45); return { exercises: a.exercises, restSeconds: a.restSeconds }; })()`);
-        assert.deepStrictEqual(after, before, `${title} / ${adaptation.type}${adaptation.categories || ''}`);
+        const label = `${title} / ${adaptation.type}${adaptation.categories || ''}`;
+        if (kind === 'none') {
+          assert.deepStrictEqual(after, before, label);
+          return;
+        }
+        assert.strictEqual(after.restSeconds, before.restSeconds, label);
+        const allowed = (id) => app.run(`isExerciseIntensityAllowed(${JSON.stringify(id)}, 'moderate')`);
+        after.exercises.forEach((e) => assert.ok(allowed(e.id), `${label} : ${e.id} dépasse le plafond « modérée »`));
+        before.exercises.filter((e) => allowed(e.id)).forEach((e) => assert.ok(after.exercises.some((x) => JSON.stringify(x) === JSON.stringify(e)), `${label} : ${e.id} autorisé mais modifié`));
       });
     });
   });

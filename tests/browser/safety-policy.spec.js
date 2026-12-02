@@ -3,6 +3,9 @@
 // Les règles testées sont des garde-fous PROVISOIRES de produit (pas une validation médicale).
 const { test, expect } = require('@playwright/test');
 
+// Confirmation « J'ai compris » donnée aujourd'hui (elle est redemandée après 30 jours sans activité : une date figée finirait par expirer).
+const ACK_TODAY = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
 const DAY = 86400000;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const START_DATE = iso(new Date(Date.now() - DAY));
@@ -195,7 +198,7 @@ test('« trop facile » : cinquante demandes ne changent rien sous « caution »
   for (const [name, safety, ack] of [['unanswered', S.unanswered, true], ['knees', S.knees, false]]) {
     const p = await page.context().newPage();
     await seed(p, safety && { ...safety }, {});
-    if (ack) await p.addInitScript(() => { if (!sessionStorage.getItem('__ack')) { sessionStorage.setItem('__ack', '1'); const prof = JSON.parse(localStorage.getItem('hfc_profile')); prof.safety = { status: 'unanswered', responded: false, limitations: [], acknowledgedAt: '2026-10-01' }; localStorage.setItem('hfc_profile', JSON.stringify(prof)); } });
+    if (ack) await p.addInitScript(() => { if (!sessionStorage.getItem('__ack')) { sessionStorage.setItem('__ack', '1'); const prof = JSON.parse(localStorage.getItem('hfc_profile')); const d = new Date(); prof.safety = { status: 'unanswered', responded: false, limitations: [], acknowledgedAt: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }; localStorage.setItem('hfc_profile', JSON.stringify(prof)); } });
     await p.goto(workoutUrl('Full Body + Cardio'));
     await p.locator('#start-btn').click();
     await expect(p.locator('#view-work')).toBeVisible();
@@ -215,7 +218,7 @@ test('« trop facile » : cinquante demandes ne changent rien sous « caution »
 });
 
 test('défis : charge croissante fermée sous « caution » ; défis sans exercice disponibles ; « clear » inchangé', async ({ page }) => {
-  await seed(page, { status: 'unanswered', responded: false, limitations: [], acknowledgedAt: '2026-10-01' });
+  await seed(page, { status: 'unanswered', responded: false, limitations: [], acknowledgedAt: ACK_TODAY() });
   await page.goto('/challenges.html');
   await expect(page.locator('[data-act="start"][data-id="pompes30"]')).toBeDisabled();
   await expect(page.locator('#catalog-list')).toContainText('questionnaire de sécurité');
@@ -243,7 +246,7 @@ test('phase 2 : proposée en « clear », masquée sous « caution » et « rest
   await page.goto('/dashboard.html');
   await expect(page.locator('#cycle-card')).toBeVisible();
   await expect(page.locator('#cycle-card [data-next="phase2"]')).toBeVisible();
-  for (const safety of [{ status: 'unanswered', responded: false, limitations: [], acknowledgedAt: '2026-10-01' }, S.knees]) {
+  for (const safety of [{ status: 'unanswered', responded: false, limitations: [], acknowledgedAt: ACK_TODAY() }, S.knees]) {
     const p = await page.context().newPage();
     await seed(p, safety, { startDate: LONG_AGO });
     await p.goto('/dashboard.html');
@@ -346,7 +349,7 @@ test('signal non urgent : le comportement existant est conservé (séance mise d
   await page.goto(workoutUrl('Full Body + Cardio'));
   await page.locator('#start-btn').click();
   await page.locator('#safety-btn-work').click();
-  await page.locator('.safety-signal', { hasText: 'Vertige' }).click();
+  await page.locator('.safety-signal', { hasText: 'nausée' }).click(); // « Malaise ou nausée » : non urgent (vertige et essoufflement sont urgents depuis la règle A10)
   await expect(page.locator('#safety-later')).toBeVisible();
   await page.locator('#safety-later').click();
   await page.waitForURL('**/dashboard.html');

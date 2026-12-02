@@ -474,9 +474,10 @@ test('sécurité : Readiness ne contient aucune règle de sécurité dupliquée 
   assert.doesNotMatch(src, /chest_symptoms|knees|professional_advice|limitations|SAFETY_POLICY_PARAMETERS|SAFETY_INTENSITY_REGISTRY|SAFETY_ACTIVITIES|maxIntensity|exercise-incompatible/);
   assert.match(src, /applyCoachAdaptation\(/, 'réutilise l\'adaptation existante');
   assert.match(src, /isTrainingAuthorizedNow\(\)/, 'interroge la politique de sécurité');
-  // Les validations médicales restent en attente : rien n'a changé
+  // Readiness ne modifie aucune validation : le registre reste celui du dossier du 2026-12-01 (45 validés par le propriétaire, 0 par un professionnel)
   const gate = require('../tools/release-gate');
-  assert.deepStrictEqual(gate.summarize(gate.collectPending(ROOT)), { parameters: 12, intensities: 31, activities: 2 });
+  const report = gate.collectReport(ROOT);
+  assert.deepStrictEqual([report.total, report.validated, report.byRole.owner, report.byRole.professional], [45, 45, 45, 0]);
 });
 
 test('adaptation et séance : un check-in n\'ajoute aucune séance, aucun badge, aucune progression et ne change pas la série', () => {

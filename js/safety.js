@@ -18,6 +18,26 @@ const SAFETY_LIMITATION_LABELS = {
   chest_symptoms: 'Symptômes thoraciques ou respiration difficile',
 };
 
+// ── Validation des règles de sécurité : deux temps ──
+// 1) VALIDATION DU PROPRIÉTAIRE (décision de produit du 2026-12-01) : le propriétaire et fondateur a validé chaque règle, chaque classification
+//    d'intensité et chaque classement d'activité en s'appuyant sur les référentiels internationaux cités dans `validationBasis`. C'est une
+//    décision de produit INTERNE : ce n'est ni une certification médicale, ni l'avis d'un professionnel de santé ou du sport.
+//    `validatorRole: 'owner'` le dit explicitement ; la porte de production (tools/release-gate.js) l'affiche.
+// 2) SUPERVISION PROFESSIONNELLE (à venir) : `professionalReview` garde, pour chaque élément, la place d'un professionnel de santé et/ou du
+//    sport. Tant que `status` n'y est pas « validated » avec `by` (nom et qualité) et `on` (date), l'élément reste « en attente de supervision » :
+//    cela ne bloque pas la production, mais c'est visible partout. Rien ne doit y être inscrit sans pièce écrite du professionnel.
+const SAFETY_OWNER_VALIDATION = {
+  status: 'validated',
+  validatedBy: 'Roosedael Obesca, propriétaire et fondateur de HomeFit Coach',
+  validatedOn: '2026-12-01',
+  validatorRole: 'owner',
+  validationBasis: 'ACSM (2015/2021), OMS (2020), PAR-Q+ / ePARmed-X+ (2025), Compendium of Physical Activities (2024) ; dossier de validation du 2026-12-01',
+};
+const SAFETY_REVIEW_PENDING = { status: 'pending', by: null, on: null };
+// `needs` : qui doit superviser (santé, sport, ou les deux). La supervision est indépendante pour chaque discipline.
+const SAFETY_REVIEW_HEALTH = { health: { ...SAFETY_REVIEW_PENDING } };
+const SAFETY_REVIEW_BOTH = { health: { ...SAFETY_REVIEW_PENDING }, sport: { ...SAFETY_REVIEW_PENDING } };
+
 const SAFETY_EXERCISE_DATA = {
   pompes: { restrictions: ['shoulders'], alternatives: ['elevations-laterales', 'curl-biceps'] },
   'pike-pushup': { restrictions: ['shoulders', 'balance'], alternatives: ['pompes', 'elevations-laterales'] },
@@ -440,16 +460,16 @@ function describeSafetyEnforcement(result) {
 // Signaux proposés pendant une séance (le bouton « Douleur ou malaise »). `urgent` : aide médicale à solliciter.
 const SAFETY_SIGNALS = [
   { id: 'douleur', label: 'Douleur', urgent: false },
-  { id: 'vertige', label: 'Vertige ou étourdissement', urgent: false },
+  { id: 'vertige', label: 'Vertige ou étourdissement', urgent: true },
   { id: 'malaise', label: 'Malaise ou nausée', urgent: false },
-  { id: 'essoufflement', label: 'Essoufflement important', urgent: false },
+  { id: 'essoufflement', label: 'Essoufflement important', urgent: true },
   { id: 'douleur-thoracique', label: 'Douleur dans la poitrine', urgent: true },
   { id: 'difficulte-respiratoire-severe', label: 'Grande difficulté à respirer', urgent: true },
   { id: 'malaise-severe', label: 'Malaise sévère', urgent: true },
 ];
 
 function computeSafetyStop(signal) {
-  const urgent = ['douleur-thoracique', 'difficulte-respiratoire-severe', 'malaise-severe'];
+  const urgent = ['douleur-thoracique', 'difficulte-respiratoire-severe', 'malaise-severe', 'vertige', 'essoufflement'];
   const stopSignals = ['douleur', 'malaise', 'vertige', 'essoufflement', ...urgent];
   const stop = stopSignals.includes(signal);
   const urgentStop = urgent.includes(signal);

@@ -237,8 +237,11 @@
   // Échauffement et étirements : mêmes règles de sécurité que les exercices de la séance.
   // Une phase sans aucun mouvement compatible est ignorée (jamais d'exercice incompatible forcé).
   function computeRoutines(forProfile) {
-    const warmup = enforceSafeExercises(WARMUP_ROUTINE, forProfile);
-    const cooldown = enforceSafeExercises(COOLDOWN_ROUTINE, forProfile);
+    // La politique de sécurité (plafond d'intensité) s'applique aussi à l'échauffement et aux étirements : en niveau « prudence »
+    // (plafond modérée) ou avec un avis professionnel (plafond faible), les mouvements trop intenses (sauts, montées de genoux) sont écartés.
+    const policy = evaluateSafetyPolicy(forProfile, { action: 'start-training' });
+    const warmup = enforceSafeExercises(WARMUP_ROUTINE, forProfile, policy);
+    const cooldown = enforceSafeExercises(COOLDOWN_ROUTINE, forProfile, policy);
     return { warmup: warmup.exercises, cooldown: cooldown.exercises, warmupResult: warmup, cooldownResult: cooldown };
   }
   let routines = computeRoutines(profile);

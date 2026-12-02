@@ -2,6 +2,9 @@
 // restauration de la copie locale, affichage mobile et hors ligne. Aucune décision de politique n'est testée ici.
 const { test, expect } = require('@playwright/test');
 
+// Confirmation « J'ai compris » donnée aujourd'hui (elle est redemandée après 30 jours sans activité : une date figée finirait par expirer).
+const ACK_TODAY = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
 const D = new Date(Date.now() - 86400000);
 const START_DATE = `${D.getFullYear()}-${String(D.getMonth() + 1).padStart(2, '0')}-${String(D.getDate()).padStart(2, '0')}`;
 const PROFILE = { name: 'Test Questionnaire', goal: 'forme', level: 'debutant', startDate: START_DATE };
@@ -310,7 +313,7 @@ test('hors ligne : le questionnaire des réglages fonctionne sans réseau', asyn
 // ───────────── Facette « refus de répondre » : coexistence avec des situations ─────────────
 
 test('réglages : situations + refus de répondre s\'affichent ensemble et survivent à l\'enregistrement', async ({ page }) => {
-  await seed(page, { status: 'declared', responded: true, limitations: ['knees'], declined: true, acknowledgedAt: '2026-10-05' });
+  await seed(page, { status: 'declared', responded: true, limitations: ['knees'], declined: true, acknowledgedAt: ACK_TODAY() });
   await page.goto('/settings.html');
   const S = '#safety-settings';
   expect(await checked(page, S, '[data-safety="knees"]')).toBe(true);
@@ -324,7 +327,7 @@ test('réglages : situations + refus de répondre s\'affichent ensemble et survi
   let safety = await storedSafety(page);
   expect(safety.limitations).toEqual(['knees']);
   expect(safety.declined).toBe(true);
-  expect(safety.acknowledgedAt).toBe('2026-10-05');
+  expect(safety.acknowledgedAt).toBe(ACK_TODAY());
 
   // Ajouter une situation ne décoche pas le refus ; seul un décochage explicite le retire.
   await page.locator(`${S} [data-safety="back"]`).check();
@@ -356,7 +359,7 @@ test('import : genoux déclarés sur l\'appareil + sauvegarde « préfère ne pa
 });
 
 test('import : refus sur l\'appareil + sauvegarde avec situations = le refus reste identifiable', async ({ page }) => {
-  await seed(page, { status: 'declined', responded: true, preferNot: true, limitations: [], acknowledgedAt: '2026-10-05' });
+  await seed(page, { status: 'declined', responded: true, preferNot: true, limitations: [], acknowledgedAt: ACK_TODAY() });
   await page.goto('/settings.html');
   await importFile(page, { status: 'declared', responded: true, limitations: ['back'] });
   await expect(page.locator('#import-preview-text')).toContainText('refus de répondre conservé');
@@ -366,7 +369,7 @@ test('import : refus sur l\'appareil + sauvegarde avec situations = le refus res
   const safety = await storedSafety(page);
   expect(safety.limitations).toEqual(['back']);
   expect(safety.declined).toBe(true);
-  expect(safety.acknowledgedAt).toBe('2026-10-05');
+  expect(safety.acknowledgedAt).toBe(ACK_TODAY());
 });
 
 // ───────────── Restauration de la copie locale : protection des précautions ─────────────
