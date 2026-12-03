@@ -1,6 +1,7 @@
 function guardProfile() {
   const page = location.pathname.split('/').pop();
-  if (page === 'index.html' || page === '') return;
+  // Pages accessibles sans profil : l'inscription et la politique de confidentialité (consultable avant de s'inscrire).
+  if (page === 'index.html' || page === '' || page === 'confidentialite.html') return;
   if (!hasProfile()) {
     location.href = 'index.html';
   }

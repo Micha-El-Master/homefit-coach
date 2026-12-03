@@ -128,3 +128,18 @@ test('75 ans et plus : exercices d\'équilibre dessinés, avec rappel de l\'appu
   expect(await noHorizontalScroll(page)).toBe(true);
 });
 
+
+test('politique de confidentialité : lisible avant l\'inscription (sans profil), sans débordement, retour vers l\'inscription', async ({ page }) => {
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('confidentialite.html');
+  await expect(page.locator('h1')).toContainText('Politique de confidentialité');
+  expect(page.url()).toContain('confidentialite.html');
+  await expect(page.locator('.back-link')).toHaveAttribute('href', 'index.html');
+  await expect(page.locator('#bottom-nav')).toBeHidden();
+  await expect(page.locator('#statistiques')).toContainText('120 jours');
+  expect(await noHorizontalScroll(page)).toBe(true);
+  // depuis l'inscription
+  await page.goto('index.html');
+  await page.getByRole('link', { name: 'Confidentialité' }).click();
+  await expect(page).toHaveURL(/confidentialite\.html/);
+});

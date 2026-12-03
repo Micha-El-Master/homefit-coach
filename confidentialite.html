@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Confidentialité — HomeFit Coach</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="theme-color" content="#d4361a" />
+<link rel="stylesheet" href="css/style.css" />
+<style>
+  .legal p, .legal li { font-size: 14px; line-height: 1.7; }
+  .legal ul { padding-left: 18px; margin: 0 0 10px; list-style: disc; }
+  .legal h2 { margin-top: 0; }
+  .legal .todo { border: 1.5px dashed var(--primary); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="app-shell legal" role="main">
+  <a href="about.html" class="back-link">← À propos</a>
+  <h1 style="margin-top:0;">🔒 Politique de confidentialité</h1>
+  <p style="color:var(--text-muted); font-size:13px; margin:-8px 0 16px;">Version du 2 décembre 2026.</p>
+
+  <div class="card">
+    <h2>En bref</h2>
+    <ul>
+      <li>Pas de compte, pas de publicité, pas de cookies.</li>
+      <li>Tes données (profil, date de naissance, séances, réponses de santé…) restent <strong>sur ton appareil</strong>. Nous n'y avons pas accès.</li>
+      <li>Seules des <strong>statistiques anonymes facultatives</strong>, réservées aux adultes et <strong>refusées par défaut</strong>, peuvent être envoyées, et seulement si tu les actives.</li>
+      <li>Tu peux tout exporter et tout effacer depuis les réglages.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Qui est responsable</h2>
+    <p>HomeFit Coach est édité par son propriétaire, qui décide des finalités décrites ci-dessous.</p>
+    <p class="todo" id="controller-todo">Identité du responsable et adresse e-mail de contact : <strong>à renseigner</strong> avant toute diffusion large.</p>
+  </div>
+
+  <div class="card">
+    <h2>Ce qui reste sur ton appareil</h2>
+    <p>Ces informations sont enregistrées dans le stockage local de ton navigateur. Elles ne sont pas envoyées à un serveur :</p>
+    <ul>
+      <li><strong>Profil</strong> : prénom, objectif, niveau, jours d'entraînement, matériel ; poids, taille, âge et sexe si tu les renseignes pour la nutrition.</li>
+      <li><strong>Date de naissance</strong> : sert uniquement à adapter l'application à ton âge (voir ci-dessous).</li>
+      <li><strong>Questionnaire de précautions physiques</strong> et signaux d'arrêt : ce sont des informations de santé. Elles servent à écarter les exercices qui ne te conviennent pas. Elles ne quittent jamais ton appareil.</li>
+      <li><strong>Suivi</strong> : séances, check-ins du matin, défis, jeûne, Kegel, réglages.</li>
+    </ul>
+    <p>Ces données restent là jusqu'à ce que tu les effaces. Le Service Worker conserve aussi une copie de l'application pour qu'elle fonctionne hors ligne : elle ne contient aucune donnée personnelle.</p>
+  </div>
+
+  <div class="card">
+    <h2>Âge et date de naissance</h2>
+    <p>Ta date de naissance est demandée à l'inscription et modifiable dans les réglages. Elle est utilisée <strong>sur ton appareil</strong> pour déterminer ta tranche d'âge :</p>
+    <ul>
+      <li><strong>Moins de 18 ans</strong> : seuls l'échauffement et les étirements sont proposés pour le moment ; pas de séance d'entraînement, de défi, de jeûne ni de statistiques.</li>
+      <li><strong>65 ans et plus</strong> : intensité limitée et exercices d'équilibre ajoutés.</li>
+    </ul>
+    <p>Elle n'est jamais envoyée avec les statistiques. Sans date de naissance, l'application te considère comme adulte.</p>
+  </div>
+
+  <div class="card" id="statistiques">
+    <h2>Statistiques d'utilisation (facultatif)</h2>
+    <p>Seulement si tu as 18 ans ou plus <strong>et</strong> que tu actives l'interrupteur dans les réglages. Rien n'est créé ni envoyé avant ton accord.</p>
+    <ul>
+      <li><strong>Ce qui est envoyé</strong> : un identifiant aléatoire propre à l'installation (créé après ton accord), le jour, et des événements d'une liste fermée : première ouverture, ouverture quotidienne, erreur technique (type et page), vitesse de chargement arrondie, échec d'enregistrement, check-in effectué (oui).</li>
+      <li><strong>Jamais envoyé</strong> : réponses du check-in, score, douleurs, limitations, données de santé, date de naissance, âge, prénom, position, séances, Kegel, jeûne.</li>
+      <li><strong>Pas d'adresse IP ni de User-Agent stockés.</strong> L'adresse IP sert uniquement, de façon éphémère, à limiter les envois abusifs ; elle n'est jamais enregistrée.</li>
+      <li><strong>Où</strong> : un collecteur privé sur Cloudflare (base située en Amérique du Nord de l'Est).</li>
+      <li><strong>Combien de temps</strong> : événements détaillés 120 jours ; totaux anonymes environ 25 mois ; identifiant d'installation environ 13 mois après la dernière activité.</li>
+      <li><strong>Retrait</strong> : l'interrupteur supprime immédiatement l'identifiant et les envois en attente sur ton appareil. Les données déjà reçues ne peuvent alors plus être rattachées à toi et disparaissent aux échéances ci-dessus.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Hébergement et services tiers</h2>
+    <ul>
+      <li><strong>GitHub Pages</strong> héberge le site. Comme tout hébergeur, il voit les requêtes de chargement (adresse IP, par exemple), mais pas tes données.</li>
+      <li><strong>Cloudflare</strong> héberge le collecteur de statistiques (si tu les actives) et le site de test.</li>
+      <li><strong>WhatsApp</strong> : les boutons de partage ouvrent WhatsApp avec un message que tu peux modifier ; rien n'est envoyé automatiquement. Dans un groupe, ton numéro est visible des autres membres.</li>
+      <li>L'application lit un petit fichier public (<code>communaute.json</code>) pour les annonces ; cette lecture ne transmet aucune donnée personnelle.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Cookies</h2>
+    <p>Aucun cookie. L'application utilise le stockage local du navigateur, nécessaire à son fonctionnement.</p>
+  </div>
+
+  <div class="card">
+    <h2>Tes droits</h2>
+    <ul>
+      <li><strong>Accéder et récupérer</strong> tes données : Réglages → export (fichier ou code de transfert).</li>
+      <li><strong>Rectifier</strong> : modifie ton profil, ta date de naissance et tes précautions dans les réglages.</li>
+      <li><strong>Effacer</strong> : Réglages → effacer toutes mes données (sur cet appareil).</li>
+      <li><strong>Retirer ton accord</strong> aux statistiques : à tout moment, dans les réglages, sans conséquence sur l'application.</li>
+      <li>Pour toute question ou demande, ou pour introduire une réclamation, tu peux contacter l'autorité de protection des données de ton pays (en France : la CNIL).</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Mineurs</h2>
+    <p>Aucune statistique n'est collectée pour les moins de 18 ans : si ta date de naissance indique que tu es mineur, les statistiques sont indisponibles et tout accord existant est retiré.</p>
+  </div>
+
+  <div class="card">
+    <h2>Santé</h2>
+    <p>HomeFit Coach n'est pas un dispositif médical et ne remplace pas l'avis d'un médecin ou d'un professionnel de santé.</p>
+  </div>
+</div>
+<nav class="bottom-nav" id="bottom-nav" aria-label="Navigation principale"></nav>
+<script src="js/storage.js"></script>
+<script src="js/analytics.js"></script>
+<script src="js/app.js"></script>
+<script>
+  // Avant l'inscription (aucun profil) : retour vers l'inscription, sans barre de navigation.
+  if (!hasProfile()) {
+    document.querySelector('.back-link').setAttribute('href', 'index.html');
+    document.querySelector('.back-link').textContent = '← Inscription';
+    document.getElementById('bottom-nav').style.display = 'none';
+  }
+</script>
+</body>
+</html>

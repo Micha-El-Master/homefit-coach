@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "generation": "g-6179d34c5fbdcae2",
+  "generation": "g-83210d285f8adebd",
   "safetyPolicyVersion": 1,
   "resources": [
     {
       "url": "about.html",
-      "hash": "2f063ad50a9ee7b281043554c26a8b98c04e57f868c073f63686c7c1f43ce031"
+      "hash": "59cb589fa8f6b69f426d42fa14df97926924fe04651566566c5ac7c2c7b90519"
     },
     {
       "url": "challenges.html",
@@ -26,6 +26,10 @@
     {
       "url": "community.html",
       "hash": "1b0c837fe3c7edef5be72a33ab0eb976ac9cf570883b8d08258da2292af8ca76"
+    },
+    {
+      "url": "confidentialite.html",
+      "hash": "60b5c02f64c956a242af365a60852f42d9b62012e0df787b9cb895d2b07cc249"
     },
     {
       "url": "css/style.css",
@@ -333,7 +337,7 @@
     },
     {
       "url": "index.html",
-      "hash": "ed6e5413dd38e03176cc3f131ba5557bb76b5c9d9bffbed67451ca37faa055b9"
+      "hash": "cc1c6fa19edc9a426952a0b9b02fae90e50d4b272c43823642b0371a63312607"
     },
     {
       "url": "jeune.html",
@@ -345,7 +349,7 @@
     },
     {
       "url": "js/app.js",
-      "hash": "f7453939f2bf6ea36a3aef3124a296da947585b1af682b6867c8fc45e301b949"
+      "hash": "81efb185d408f6ef60af7c94fe5bc09db50012cdfd685349301d9c216199e628"
     },
     {
       "url": "js/badges.js",
@@ -449,7 +453,7 @@
     },
     {
       "url": "settings.html",
-      "hash": "21af5a1c43ec3ec216771eee1ca6750b196d53dd9ffb764151b3aed9e86ea7a8"
+      "hash": "f7deb63e925547879fcd33073444553c549b48cf2dc028c0e55d464e9413cf0b"
     },
     {
       "url": "test.html",
